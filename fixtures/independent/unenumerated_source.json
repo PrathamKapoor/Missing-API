@@ -1,0 +1,60 @@
+{
+  "schema_version": "1.0.0",
+  "fixture_id": "unenumerated-source",
+  "revision": "r1",
+  "synthetic": true,
+  "title": "Unenumerated in-inventory source (synthetic)",
+  "summary": "An in-inventory lookup has enumerated=false, so the verifier must return UNKNOWN.",
+  "contract": {
+    "contract_id": "UNENUM-SRC",
+    "revision": "c1",
+    "title": "Unenumerated source",
+    "question": "Issue refund or hold?",
+    "objective": "Issue refund only if settled.",
+    "deadline": "Immediate",
+    "owner": "Payments",
+    "actions": [
+      {"id": "refund", "label": "Issue refund"},
+      {"id": "hold", "label": "Hold"}
+    ],
+    "fallback": "Manual review.",
+    "policy": [
+      {"id": "POL-1", "kind": "rule", "text": "Refund iff settled."}
+    ],
+    "assumptions": [],
+    "success_criteria": "approved"
+  },
+  "observations": [
+    {
+      "id": "obs_legacy_code",
+      "label": "Legacy settlement code",
+      "tool": "ledger.legacy_code()",
+      "source": "Legacy ledger",
+      "provider": "Internal",
+      "kind": "lookup",
+      "purpose": "refund",
+      "in_inventory": true,
+      "enumerated": false,
+      "disputed": false
+    }
+  ],
+  "candidates": [],
+  "catalog_complete": true,
+  "admissibility": [],
+  "worlds": [
+    {
+      "id": "w-1",
+      "label": "Settled",
+      "truth": {"settled": true},
+      "obs": {"obs_legacy_code": "X9"},
+      "valid_actions": ["refund"]
+    },
+    {
+      "id": "w-2",
+      "label": "Unsettled",
+      "truth": {"settled": false},
+      "obs": {"obs_legacy_code": "X0"},
+      "valid_actions": ["hold"]
+    }
+  ]
+}

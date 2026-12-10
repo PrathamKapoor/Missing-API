@@ -1,0 +1,74 @@
+{
+  "schema_version": "1.0.0",
+  "fixture_id": "booking-order-policy",
+  "revision": "r1",
+  "synthetic": true,
+  "title": "Meridian Air: earlier booking priority on MA 204 (synthetic)",
+  "summary": "Airline policy awards the last seat to the earlier booking. Booking timestamp is already visible in an existing lookup.",
+  "contract": {
+    "contract_id": "MA-BOOKING-ORDER",
+    "revision": "c1",
+    "title": "Last seat by booking order",
+    "question": "Two disrupted passengers need the last seat on MA 204. Who booked first?",
+    "objective": "Assign the last seat to the passenger whose reservation was created earlier.",
+    "deadline": "Departure at 17:00 local.",
+    "owner": "Meridian Air rebooking (service owner)",
+    "actions": [
+      {"id": "seat_nadia", "label": "Give the last MA 204 seat to Nadia"},
+      {"id": "seat_owen", "label": "Give the last MA 204 seat to Owen"}
+    ],
+    "fallback": "Route to rebooking desk if booking times are tied.",
+    "policy": [
+      {"id": "POL-1", "kind": "rule", "text": "The passenger with the earlier booking timestamp receives the last seat."}
+    ],
+    "assumptions": [
+      {"id": "AS-1", "text": "pnr.created_at is authoritative.", "status": "approved", "owner_role": "service_owner"}
+    ],
+    "success_criteria": "approved"
+  },
+  "observations": [
+    {
+      "id": "ma_booking_order",
+      "label": "Which passenger booked earlier",
+      "tool": "pnr.created_at(passenger_ref)",
+      "source": "Meridian reservations",
+      "provider": "Meridian Air",
+      "kind": "lookup",
+      "purpose": "rebooking",
+      "status_vocabulary": ["nadia_first", "owen_first"],
+      "freshness_seconds": 60
+    }
+  ],
+  "candidates": [
+    {
+      "id": "cq_partner_backup",
+      "label": "Partner airline backup status",
+      "provider": "SkyBridge Air",
+      "source": "SkyBridge reservations",
+      "derivation": "status(reservation) = confirmed",
+      "output_type": "confirmed | unconfirmed | unknown",
+      "status_vocabulary": ["confirmed", "unconfirmed", "unknown"],
+      "permitted": true,
+      "permission_reason": "Allowed for rebooking.",
+      "cost": {"scalar": 2, "fields_disclosed": 1, "latency_ms": 300, "burden": "Partner call"}
+    }
+  ],
+  "catalog_complete": true,
+  "admissibility": [],
+  "worlds": [
+    {
+      "id": "w-nadia-first",
+      "label": "Nadia booked before Owen",
+      "truth": {"earlier": "nadia"},
+      "obs": {"ma_booking_order": "nadia_first", "cq_partner_backup": "unconfirmed"},
+      "valid_actions": ["seat_nadia"]
+    },
+    {
+      "id": "w-owen-first",
+      "label": "Owen booked before Nadia",
+      "truth": {"earlier": "owen"},
+      "obs": {"ma_booking_order": "owen_first", "cq_partner_backup": "confirmed"},
+      "valid_actions": ["seat_owen"]
+    }
+  ]
+}

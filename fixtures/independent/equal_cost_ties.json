@@ -1,0 +1,78 @@
+{
+  "schema_version": "1.0.0",
+  "fixture_id": "equal-cost-ties",
+  "revision": "r1",
+  "synthetic": true,
+  "title": "Equal-cost tied repairs (synthetic)",
+  "summary": "Two different authorized candidate bundles have equal lowest cost and both resolve the gap.",
+  "contract": {
+    "contract_id": "TIE-COST",
+    "revision": "c1",
+    "title": "Equal cost ties",
+    "question": "Approve or deny the entitlement?",
+    "objective": "Approve only if eligible.",
+    "deadline": "Immediate",
+    "owner": "Entitlements",
+    "actions": [
+      {"id": "approve", "label": "Approve"},
+      {"id": "deny", "label": "Deny"}
+    ],
+    "fallback": "Manual review.",
+    "policy": [
+      {"id": "POL-1", "kind": "rule", "text": "Approve iff eligible."}
+    ],
+    "assumptions": [],
+    "success_criteria": "approved"
+  },
+  "observations": [
+    {
+      "id": "obs_req",
+      "label": "Request type",
+      "tool": "req.type()",
+      "source": "Portal",
+      "provider": "Internal",
+      "kind": "lookup",
+      "purpose": "entitlement"
+    }
+  ],
+  "candidates": [
+    {
+      "id": "cq_alpha",
+      "label": "Alpha eligibility check",
+      "provider": "Identity",
+      "source": "Directory",
+      "derivation": "alpha_flag",
+      "output_type": "bool",
+      "permitted": true,
+      "cost": {"scalar": 2, "fields_disclosed": 1, "latency_ms": 100}
+    },
+    {
+      "id": "cq_beta",
+      "label": "Beta eligibility check",
+      "provider": "HR",
+      "source": "HRIS",
+      "derivation": "beta_flag",
+      "output_type": "bool",
+      "permitted": true,
+      "cost": {"scalar": 2, "fields_disclosed": 1, "latency_ms": 100}
+    }
+  ],
+  "catalog_complete": true,
+  "admissibility": [],
+  "worlds": [
+    {
+      "id": "w-eligible",
+      "label": "Eligible",
+      "truth": {"eligible": true},
+      "obs": {"obs_req": "standard", "cq_alpha": true, "cq_beta": true},
+      "valid_actions": ["approve"]
+    },
+    {
+      "id": "w-ineligible",
+      "label": "Ineligible",
+      "truth": {"eligible": false},
+      "obs": {"obs_req": "standard", "cq_alpha": false, "cq_beta": false},
+      "valid_actions": ["deny"]
+    }
+  ]
+}

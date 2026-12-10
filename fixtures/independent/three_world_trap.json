@@ -1,0 +1,65 @@
+{
+  "schema_version": "1.0.0",
+  "fixture_id": "three-world-trap",
+  "revision": "r1",
+  "synthetic": true,
+  "title": "Three-world pairwise-compatible trap (synthetic)",
+  "summary": "Three indistinguishable worlds with valid-action sets {A,B}, {B,C}, {A,C}. Any pair has a common action, but all three together do not.",
+  "contract": {
+    "contract_id": "TRAP-THREE-WORLD",
+    "revision": "c1",
+    "title": "Three-world trap",
+    "question": "Which action A, B, or C is valid?",
+    "objective": "Pick an action valid in the true world.",
+    "deadline": "Immediate",
+    "owner": "QA",
+    "actions": [
+      {"id": "A", "label": "Action A"},
+      {"id": "B", "label": "Action B"},
+      {"id": "C", "label": "Action C"}
+    ],
+    "fallback": "Escalate.",
+    "policy": [
+      {"id": "POL-1", "kind": "rule", "text": "Chosen action must be valid."}
+    ],
+    "assumptions": [],
+    "success_criteria": "approved"
+  },
+  "observations": [
+    {
+      "id": "obs_ping",
+      "label": "Constant status",
+      "tool": "sys.ping()",
+      "source": "System",
+      "provider": "Internal",
+      "kind": "lookup",
+      "purpose": "routing"
+    }
+  ],
+  "candidates": [],
+  "catalog_complete": true,
+  "admissibility": [],
+  "worlds": [
+    {
+      "id": "w-ab",
+      "label": "World allowing A or B",
+      "truth": {"mode": "ab"},
+      "obs": {"obs_ping": "ok"},
+      "valid_actions": ["A", "B"]
+    },
+    {
+      "id": "w-bc",
+      "label": "World allowing B or C",
+      "truth": {"mode": "bc"},
+      "obs": {"obs_ping": "ok"},
+      "valid_actions": ["B", "C"]
+    },
+    {
+      "id": "w-ac",
+      "label": "World allowing A or C",
+      "truth": {"mode": "ac"},
+      "obs": {"obs_ping": "ok"},
+      "valid_actions": ["A", "C"]
+    }
+  ]
+}

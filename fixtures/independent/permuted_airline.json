@@ -1,0 +1,118 @@
+{
+  "schema_version": "1.0.0",
+  "fixture_id": "permuted-airline",
+  "revision": "r1",
+  "synthetic": true,
+  "title": "Permuted airline last-seat (synthetic)",
+  "summary": "Airline last-seat scenario with passenger keys renamed, world ids renamed, and worlds reordered.",
+  "contract": {
+    "contract_id": "NV-REBOOK-PERMUTED",
+    "revision": "c1",
+    "title": "Last seat on NV 417 (permuted)",
+    "question": "Two disrupted passengers need the last seat on NV 417. Who should get it?",
+    "objective": "Both disrupted passengers hold a seat departing before the 18:00 coverage deadline.",
+    "deadline": "18:00 local",
+    "owner": "Northvale Air rebooking",
+    "actions": [
+      {"id": "seat_claire", "label": "Give the last NV 417 seat to Claire"},
+      {"id": "seat_mateo", "label": "Give the last NV 417 seat to Mateo"}
+    ],
+    "fallback": "Route to rebooking desk.",
+    "policy": [
+      {"id": "POL-1", "kind": "rule", "text": "Both disrupted passengers must hold a seat departing before 18:00."}
+    ],
+    "assumptions": [
+      {"id": "AS-1", "text": "Partner reservation status is authoritative.", "status": "approved", "owner_role": "partner_steward"}
+    ],
+    "success_criteria": "approved"
+  },
+  "observations": [
+    {
+      "id": "nv_seat_map",
+      "label": "Seats left on NV 417",
+      "tool": "inventory.seat_map(flight)",
+      "source": "Northvale inventory",
+      "provider": "Northvale Air",
+      "kind": "lookup",
+      "purpose": "rebooking",
+      "freshness_seconds": 60
+    },
+    {
+      "id": "nv_pnr_status",
+      "label": "Disruption status of each passenger",
+      "tool": "pnr.status(passenger_ref)",
+      "source": "Northvale reservations",
+      "provider": "Northvale Air",
+      "kind": "lookup",
+      "purpose": "rebooking",
+      "status_vocabulary": ["disrupted", "rebooked", "travelling"],
+      "freshness_seconds": 300
+    }
+  ],
+  "candidates": [
+    {
+      "id": "cq_any_booking",
+      "label": "Does the passenger have any Coastline booking?",
+      "provider": "Coastline Air",
+      "source": "Coastline reservations",
+      "derivation": "exists(reservation)",
+      "output_type": "yes | no | unknown",
+      "status_vocabulary": ["yes", "no", "unknown"],
+      "permitted": true,
+      "permission_reason": "Existence flag allowed.",
+      "cost": {"scalar": 1, "fields_disclosed": 1, "latency_ms": 250, "burden": "Filter"}
+    },
+    {
+      "id": "cq_backup_confirmed",
+      "label": "Does the passenger hold a confirmed Coastline seat before 18:00?",
+      "provider": "Coastline Air",
+      "source": "Coastline reservations",
+      "derivation": "status(reservation) = confirmed",
+      "output_type": "confirmed | unconfirmed | unknown",
+      "status_vocabulary": ["confirmed", "unconfirmed", "unknown"],
+      "permitted": true,
+      "permission_reason": "Single predicate allowed.",
+      "cost": {"scalar": 3, "fields_disclosed": 1, "latency_ms": 400, "burden": "New predicate"}
+    }
+  ],
+  "catalog_complete": true,
+  "admissibility": [],
+  "worlds": [
+    {
+      "id": "w-3",
+      "label": "Mateo is confirmed on Coastline; Claire is waitlisted",
+      "truth": {"backup_claire": "waitlisted", "backup_mateo": "confirmed"},
+      "obs": {
+        "nv_seat_map": 1,
+        "nv_pnr_status": {"mateo": "disrupted", "claire": "disrupted"},
+        "cq_any_booking": {"mateo": "yes", "claire": "yes"},
+        "cq_backup_confirmed": {"mateo": "confirmed", "claire": "unconfirmed"}
+      },
+      "valid_actions": ["seat_claire"]
+    },
+    {
+      "id": "w-1",
+      "label": "Claire is confirmed on Coastline; Mateo has nothing",
+      "truth": {"backup_claire": "confirmed", "backup_mateo": "none"},
+      "obs": {
+        "nv_seat_map": 1,
+        "nv_pnr_status": {"mateo": "disrupted", "claire": "disrupted"},
+        "cq_any_booking": {"mateo": "no", "claire": "yes"},
+        "cq_backup_confirmed": {"mateo": "unconfirmed", "claire": "confirmed"}
+      },
+      "valid_actions": ["seat_mateo"]
+    },
+    {
+      "id": "w-2",
+      "label": "Mateo is confirmed on Coastline; Claire has nothing",
+      "truth": {"backup_claire": "none", "backup_mateo": "confirmed"},
+      "obs": {
+        "nv_seat_map": 1,
+        "nv_pnr_status": {"mateo": "disrupted", "claire": "disrupted"},
+        "cq_any_booking": {"mateo": "yes", "claire": "no"},
+        "cq_backup_confirmed": {"mateo": "confirmed", "claire": "unconfirmed"}
+      },
+      "valid_actions": ["seat_claire"]
+    }
+  ]
+}

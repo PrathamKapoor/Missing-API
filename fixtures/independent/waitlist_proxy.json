@@ -1,0 +1,97 @@
+{
+  "schema_version": "1.0.0",
+  "fixture_id": "waitlist-proxy",
+  "revision": "r1",
+  "synthetic": true,
+  "title": "Waitlist proxy failure (synthetic)",
+  "summary": "A cheap existence proxy looks sufficient on two worlds but fails in a third waitlisted world.",
+  "contract": {
+    "contract_id": "WL-PROXY",
+    "revision": "c1",
+    "title": "Waitlist proxy",
+    "question": "Which passenger should receive the last seat?",
+    "objective": "Both passengers hold a confirmed seat.",
+    "deadline": "18:00",
+    "owner": "Northvale Air",
+    "actions": [
+      {"id": "seat_p1", "label": "Seat P1"},
+      {"id": "seat_p2", "label": "Seat P2"}
+    ],
+    "fallback": "Escalate.",
+    "policy": [
+      {"id": "POL-1", "kind": "rule", "text": "Only confirmed partner seats count."}
+    ],
+    "assumptions": [],
+    "success_criteria": "approved"
+  },
+  "observations": [
+    {
+      "id": "base_status",
+      "label": "Disruption status",
+      "tool": "pnr.status()",
+      "source": "Reservations",
+      "provider": "Northvale",
+      "kind": "lookup",
+      "purpose": "rebooking"
+    }
+  ],
+  "candidates": [
+    {
+      "id": "cq_any_booking",
+      "label": "Any partner booking exists",
+      "provider": "Partner",
+      "source": "Partner",
+      "derivation": "exists(booking)",
+      "output_type": "yes | no",
+      "permitted": true,
+      "cost": {"scalar": 1, "fields_disclosed": 1, "latency_ms": 100}
+    },
+    {
+      "id": "cq_backup_confirmed",
+      "label": "Confirmed partner booking exists",
+      "provider": "Partner",
+      "source": "Partner",
+      "derivation": "status = confirmed",
+      "output_type": "confirmed | unconfirmed",
+      "permitted": true,
+      "cost": {"scalar": 3, "fields_disclosed": 1, "latency_ms": 250}
+    }
+  ],
+  "catalog_complete": true,
+  "admissibility": [],
+  "worlds": [
+    {
+      "id": "w-p1-conf",
+      "label": "P1 confirmed, P2 none",
+      "truth": {"p1": "confirmed", "p2": "none"},
+      "obs": {
+        "base_status": "disrupted",
+        "cq_any_booking": {"p1": "yes", "p2": "no"},
+        "cq_backup_confirmed": {"p1": "confirmed", "p2": "unconfirmed"}
+      },
+      "valid_actions": ["seat_p2"]
+    },
+    {
+      "id": "w-p2-conf",
+      "label": "P2 confirmed, P1 none",
+      "truth": {"p1": "none", "p2": "confirmed"},
+      "obs": {
+        "base_status": "disrupted",
+        "cq_any_booking": {"p1": "no", "p2": "yes"},
+        "cq_backup_confirmed": {"p1": "unconfirmed", "p2": "confirmed"}
+      },
+      "valid_actions": ["seat_p1"]
+    },
+    {
+      "id": "w-p1-waitlist",
+      "label": "P1 waitlisted, P2 confirmed",
+      "truth": {"p1": "waitlisted", "p2": "confirmed"},
+      "obs": {
+        "base_status": "disrupted",
+        "cq_any_booking": {"p1": "yes", "p2": "yes"},
+        "cq_backup_confirmed": {"p1": "unconfirmed", "p2": "confirmed"}
+      },
+      "valid_actions": ["seat_p1"]
+    }
+  ]
+}

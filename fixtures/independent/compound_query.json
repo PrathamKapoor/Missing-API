@@ -1,0 +1,94 @@
+{
+  "schema_version": "1.0.0",
+  "fixture_id": "compound-query",
+  "revision": "r1",
+  "synthetic": true,
+  "title": "Compound query requirement (synthetic)",
+  "summary": "Two candidates are jointly necessary to separate the worlds; neither is sufficient alone.",
+  "contract": {
+    "contract_id": "COMPOUND-Q",
+    "revision": "c1",
+    "title": "Compound query",
+    "question": "Which tier should be provisioned?",
+    "objective": "Provision the tier matching both tenure and region.",
+    "deadline": "Immediate",
+    "owner": "Provisioning",
+    "actions": [
+      {"id": "tier_1", "label": "Tier 1"},
+      {"id": "tier_2", "label": "Tier 2"},
+      {"id": "tier_3", "label": "Tier 3"},
+      {"id": "tier_4", "label": "Tier 4"}
+    ],
+    "fallback": "Manual review.",
+    "policy": [
+      {"id": "POL-1", "kind": "rule", "text": "Tier depends on both region and tenure."}
+    ],
+    "assumptions": [],
+    "success_criteria": "approved"
+  },
+  "observations": [
+    {
+      "id": "obs_ping",
+      "label": "Account active",
+      "tool": "acct.active()",
+      "source": "Accounts",
+      "provider": "Internal",
+      "kind": "lookup",
+      "purpose": "provisioning"
+    }
+  ],
+  "candidates": [
+    {
+      "id": "cq_part_a",
+      "label": "Region check",
+      "provider": "Directory",
+      "source": "Directory",
+      "derivation": "region",
+      "output_type": "eu | us",
+      "permitted": true,
+      "cost": {"scalar": 1, "fields_disclosed": 1, "latency_ms": 50}
+    },
+    {
+      "id": "cq_part_b",
+      "label": "Tenure check",
+      "provider": "HRIS",
+      "source": "HRIS",
+      "derivation": "tenure >= 1y",
+      "output_type": "senior | junior",
+      "permitted": true,
+      "cost": {"scalar": 1, "fields_disclosed": 1, "latency_ms": 50}
+    }
+  ],
+  "catalog_complete": true,
+  "admissibility": [],
+  "worlds": [
+    {
+      "id": "w-eu-sr",
+      "label": "EU senior",
+      "truth": {"region": "eu", "tenure": "senior"},
+      "obs": {"obs_ping": true, "cq_part_a": "eu", "cq_part_b": "senior"},
+      "valid_actions": ["tier_1"]
+    },
+    {
+      "id": "w-eu-jr",
+      "label": "EU junior",
+      "truth": {"region": "eu", "tenure": "junior"},
+      "obs": {"obs_ping": true, "cq_part_a": "eu", "cq_part_b": "junior"},
+      "valid_actions": ["tier_2"]
+    },
+    {
+      "id": "w-us-sr",
+      "label": "US senior",
+      "truth": {"region": "us", "tenure": "senior"},
+      "obs": {"obs_ping": true, "cq_part_a": "us", "cq_part_b": "senior"},
+      "valid_actions": ["tier_3"]
+    },
+    {
+      "id": "w-us-jr",
+      "label": "US junior",
+      "truth": {"region": "us", "tenure": "junior"},
+      "obs": {"obs_ping": true, "cq_part_a": "us", "cq_part_b": "junior"},
+      "valid_actions": ["tier_4"]
+    }
+  ]
+}

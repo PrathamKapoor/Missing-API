@@ -1,0 +1,72 @@
+{
+  "schema_version": "1.0.0",
+  "fixture_id": "refund-reconciliation",
+  "revision": "r1",
+  "synthetic": true,
+  "title": "Timed-out refund reconciliation (synthetic)",
+  "summary": "A timed-out refund request where an existing idempotency/settlement lookup already settles whether to retry or skip.",
+  "contract": {
+    "contract_id": "REFUND-RECON",
+    "revision": "c1",
+    "title": "Refund reconciliation",
+    "question": "Should the agent retry the timed-out refund or mark it already settled?",
+    "objective": "Never double-refund; retry only if not settled.",
+    "deadline": "Immediate",
+    "owner": "Payments",
+    "actions": [
+      {"id": "retry_refund", "label": "Retry refund"},
+      {"id": "mark_settled", "label": "Mark already settled"}
+    ],
+    "fallback": "Escalate to payments ops.",
+    "policy": [
+      {"id": "POL-1", "kind": "rule", "text": "If idempotency ledger shows settled, mark_settled; otherwise retry_refund."}
+    ],
+    "assumptions": [
+      {"id": "AS-1", "text": "Idempotency ledger is authoritative.", "status": "approved", "owner_role": "service_owner"}
+    ],
+    "success_criteria": "approved"
+  },
+  "observations": [
+    {
+      "id": "ledger_settlement_status",
+      "label": "Idempotency settlement status",
+      "tool": "ledger.settlement_status(idempotency_key)",
+      "source": "Payments ledger",
+      "provider": "Internal",
+      "kind": "lookup",
+      "purpose": "reconciliation",
+      "status_vocabulary": ["settled", "not_settled"],
+      "in_inventory": true
+    }
+  ],
+  "candidates": [
+    {
+      "id": "cq_gateway_trace",
+      "label": "Raw payment gateway trace",
+      "provider": "Gateway",
+      "source": "Gateway",
+      "derivation": "trace(tx_id)",
+      "output_type": "string",
+      "permitted": true,
+      "cost": {"scalar": 2, "fields_disclosed": 3, "latency_ms": 500}
+    }
+  ],
+  "catalog_complete": true,
+  "admissibility": [],
+  "worlds": [
+    {
+      "id": "w-settled",
+      "label": "Already settled",
+      "truth": {"settled": true},
+      "obs": {"ledger_settlement_status": "settled", "cq_gateway_trace": "ok"},
+      "valid_actions": ["mark_settled"]
+    },
+    {
+      "id": "w-not-settled",
+      "label": "Not settled",
+      "truth": {"settled": false},
+      "obs": {"ledger_settlement_status": "not_settled", "cq_gateway_trace": "timeout"},
+      "valid_actions": ["retry_refund"]
+    }
+  ]
+}

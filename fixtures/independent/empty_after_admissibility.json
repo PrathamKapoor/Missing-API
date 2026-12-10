@@ -1,0 +1,56 @@
+{
+  "schema_version": "1.0.0",
+  "fixture_id": "empty-after-admissibility",
+  "revision": "r1",
+  "synthetic": true,
+  "title": "Empty domain after admissibility (synthetic)",
+  "summary": "Admissibility rules remove every world, leaving an empty domain that must yield UNKNOWN.",
+  "contract": {
+    "contract_id": "EMPTY-ADM",
+    "revision": "c1",
+    "title": "Empty after admissibility",
+    "question": "Approve or deny?",
+    "objective": "Decide.",
+    "deadline": "Immediate",
+    "owner": "QA",
+    "actions": [
+      {"id": "approve", "label": "Approve"},
+      {"id": "deny", "label": "Deny"}
+    ],
+    "fallback": "Escalate.",
+    "policy": [],
+    "assumptions": [],
+    "success_criteria": "approved"
+  },
+  "observations": [
+    {
+      "id": "obs_ping",
+      "label": "Ping",
+      "tool": "sys.ping()",
+      "source": "System",
+      "provider": "Internal",
+      "kind": "lookup",
+      "purpose": "qa"
+    }
+  ],
+  "candidates": [],
+  "catalog_complete": true,
+  "admissibility": [
+    {
+      "id": "ADM-IMPOSSIBLE",
+      "text": "Require impossible state.",
+      "field": "state",
+      "op": "eq",
+      "value": "impossible"
+    }
+  ],
+  "worlds": [
+    {
+      "id": "w-1",
+      "label": "Normal world",
+      "truth": {"state": "normal"},
+      "obs": {"obs_ping": "ok"},
+      "valid_actions": ["approve"]
+    }
+  ]
+}

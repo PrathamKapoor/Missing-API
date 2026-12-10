@@ -1,0 +1,69 @@
+{
+  "schema_version": "1.0.0",
+  "fixture_id": "forbidden-only-incomplete-catalog",
+  "revision": "r1",
+  "synthetic": true,
+  "title": "Forbidden-only repair with incomplete catalog (synthetic)",
+  "summary": "The only catalogued sufficient candidate is forbidden, but catalog_complete is false.",
+  "contract": {
+    "contract_id": "FORBIDDEN-INCOMPLETE",
+    "revision": "c1",
+    "title": "Forbidden only (incomplete catalog)",
+    "question": "Approve or deny?",
+    "objective": "Approve only if secret flag is true.",
+    "deadline": "Immediate",
+    "owner": "Compliance",
+    "actions": [
+      {"id": "approve", "label": "Approve"},
+      {"id": "deny", "label": "Deny"}
+    ],
+    "fallback": "Escalate.",
+    "policy": [
+      {"id": "POL-1", "kind": "rule", "text": "Approve iff secret flag is true."}
+    ],
+    "assumptions": [],
+    "success_criteria": "approved"
+  },
+  "observations": [
+    {
+      "id": "obs_req",
+      "label": "Request id",
+      "tool": "req.status()",
+      "source": "Portal",
+      "provider": "Internal",
+      "kind": "lookup",
+      "purpose": "compliance"
+    }
+  ],
+  "candidates": [
+    {
+      "id": "cq_secret_dump",
+      "label": "Restricted full record",
+      "provider": "Vault",
+      "source": "Vault",
+      "derivation": "full_record",
+      "output_type": "bool",
+      "permitted": false,
+      "permission_reason": "Forbidden by privacy policy.",
+      "cost": {"scalar": 1, "fields_disclosed": 10, "latency_ms": 100}
+    }
+  ],
+  "catalog_complete": false,
+  "admissibility": [],
+  "worlds": [
+    {
+      "id": "w-true",
+      "label": "Secret flag true",
+      "truth": {"flag": true},
+      "obs": {"obs_req": "pending", "cq_secret_dump": true},
+      "valid_actions": ["approve"]
+    },
+    {
+      "id": "w-false",
+      "label": "Secret flag false",
+      "truth": {"flag": false},
+      "obs": {"obs_req": "pending", "cq_secret_dump": false},
+      "valid_actions": ["deny"]
+    }
+  ]
+}
