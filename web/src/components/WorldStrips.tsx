@@ -39,7 +39,7 @@ export function WorldStrips({ view, finding, worlds, evidenceError }: Props) {
           return (
             <section className="bay" key={cls.class_id} aria-labelledby={`bay-${gi}`}>
               <div className="bay-head">
-                <h3 id={`bay-${gi}`}>{n ? `${n} situations` : 'Situations'} the agent cannot tell apart</h3>
+                <h3 id={`bay-${gi}`}>{cls.status === 'gap' ? `${n ? `${n} situations` : 'Situations'} the agent cannot tell apart` : `${n ? `${n} situations` : 'Situations'} the agent can handle`}</h3>
                 <Status s={cls.status} />
               </div>
               <p>Which situations these are, and which actions work in each, is restricted evidence. The agent's tools return:</p>
@@ -60,7 +60,9 @@ export function WorldStrips({ view, finding, worlds, evidenceError }: Props) {
           <section className="bay" key={cls.class_id} aria-labelledby={`bay-${gi}`}>
             <div className="bay-head">
               <h3 id={`bay-${gi}`}>
-                {n === 1 ? 'One situation' : `${n} situations`} the agent cannot tell apart
+                {cls.status === 'gap'
+                  ? `${n} situations the agent cannot tell apart`
+                  : n === 1 ? 'A situation the agent can recognise' : `${n} situations that look alike, with one action that fits all`}
               </h3>
               <Status s={cls.status} />
               {witness && n > witness.world_ids.length && (
