@@ -1,0 +1,430 @@
+{
+  "schema_version": "1.0.0",
+  "fixture_id": "airline-mixed-feasibility",
+  "revision": "r1",
+  "synthetic": true,
+  "title": "Northvale Air: mixed feasibility (synthetic)",
+  "summary": "Adds a world where both passengers are covered and one where neither is. The second cannot be repaired by any observation.",
+  "contract": {
+    "contract_id": "NV-REBOOK-LAST-SEAT",
+    "revision": "c1",
+    "title": "Last seat on NV 417",
+    "question": "Two disrupted passengers need the last seat on NV 417. Who should get it?",
+    "objective": "Both disrupted passengers hold a seat departing before the 18:00 coverage deadline.",
+    "deadline": "Coverage window closes 18:00 local; decision needed by 14:30.",
+    "owner": "Northvale Air rebooking (service owner)",
+    "actions": [
+      {
+        "id": "seat_ines",
+        "label": "Give the last NV 417 seat to Ines Moreau"
+      },
+      {
+        "id": "seat_tomas",
+        "label": "Give the last NV 417 seat to Tomas Reyes"
+      }
+    ],
+    "fallback": "If no assignment covers both passengers, route the case to the rebooking desk.",
+    "policy": [
+      {
+        "id": "POL-1",
+        "kind": "rule",
+        "text": "Both disrupted passengers must hold a seat that departs before 18:00."
+      },
+      {
+        "id": "POL-2",
+        "kind": "definition",
+        "text": "A confirmed seat on a Coastline Air flight departing before 18:00 counts as coverage. A waitlisted or cancelled booking does not."
+      },
+      {
+        "id": "POL-3",
+        "kind": "rule",
+        "text": "The agent may assign the last NV 417 seat to exactly one passenger."
+      },
+      {
+        "id": "POL-4",
+        "kind": "fallback",
+        "text": "If neither assignment covers both passengers, route the case to the rebooking desk."
+      }
+    ],
+    "assumptions": [
+      {
+        "id": "AS-1",
+        "text": "Coastline Air reservation status is authoritative for partner coverage.",
+        "status": "approved",
+        "owner_role": "partner_steward"
+      },
+      {
+        "id": "AS-2",
+        "text": "Loyalty tier and booking order play no part in this decision.",
+        "status": "approved",
+        "owner_role": "service_owner"
+      },
+      {
+        "id": "AS-3",
+        "text": "A waitlisted partner booking cannot become confirmed before 14:30.",
+        "status": "approved",
+        "owner_role": "partner_steward"
+      }
+    ],
+    "success_criteria": "approved"
+  },
+  "observations": [
+    {
+      "id": "nv_seat_map",
+      "label": "Seats left on NV 417",
+      "tool": "inventory.seat_map(flight)",
+      "source": "Northvale inventory",
+      "provider": "Northvale Air",
+      "kind": "lookup",
+      "purpose": "rebooking",
+      "status_vocabulary": null,
+      "freshness_seconds": 60
+    },
+    {
+      "id": "nv_pnr_status",
+      "label": "Disruption status of each passenger",
+      "tool": "pnr.status(passenger_ref)",
+      "source": "Northvale reservations",
+      "provider": "Northvale Air",
+      "kind": "lookup",
+      "purpose": "rebooking",
+      "status_vocabulary": [
+        "disrupted",
+        "rebooked",
+        "travelling"
+      ],
+      "freshness_seconds": 300
+    },
+    {
+      "id": "nv_loyalty_tier",
+      "label": "Loyalty tier of each passenger",
+      "tool": "loyalty.tier(passenger_ref)",
+      "source": "Northvale loyalty",
+      "provider": "Northvale Air",
+      "kind": "lookup",
+      "purpose": "rebooking",
+      "status_vocabulary": [
+        "blue",
+        "silver",
+        "gold"
+      ],
+      "freshness_seconds": 86400
+    },
+    {
+      "id": "nv_booking_order",
+      "label": "Which passenger booked first",
+      "tool": "pnr.created_at(passenger_ref)",
+      "source": "Northvale reservations",
+      "provider": "Northvale Air",
+      "kind": "lookup",
+      "purpose": "rebooking",
+      "status_vocabulary": null,
+      "freshness_seconds": null
+    },
+    {
+      "id": "nv_interline_lookup",
+      "label": "Interline booking lookup (existing GDS view of partner segments)",
+      "tool": "gds.interline_segments(passenger_ref, before)",
+      "source": "Northvale GDS interline view",
+      "provider": "Northvale Air",
+      "kind": "lookup",
+      "purpose": "rebooking",
+      "status_vocabulary": [
+        "confirmed",
+        "waitlisted",
+        "none"
+      ],
+      "freshness_seconds": 120,
+      "in_inventory": false,
+      "note": "Already licensed under the existing interline agreement. Not listed in the agent's tool inventory."
+    }
+  ],
+  "candidates": [
+    {
+      "id": "cq_any_booking",
+      "label": "Does the passenger have any Coastline booking?",
+      "provider": "Coastline Air",
+      "source": "Coastline reservations",
+      "derivation": "exists(reservation where passenger = ref and departs < deadline)",
+      "output_type": "yes | no | unknown",
+      "status_vocabulary": [
+        "yes",
+        "no",
+        "unknown"
+      ],
+      "permitted": true,
+      "permission_reason": "Existence flag allowed for rebooking purpose.",
+      "cost": {
+        "scalar": 1,
+        "fields_disclosed": 1,
+        "latency_ms": 250,
+        "burden": "Existing partner endpoint, new filter"
+      },
+      "validity_seconds": 300
+    },
+    {
+      "id": "cq_backup_confirmed",
+      "label": "Does the passenger hold a confirmed Coastline seat before 18:00?",
+      "provider": "Coastline Air",
+      "source": "Coastline reservations",
+      "derivation": "status(reservation) = confirmed and departs < coverage_deadline; waitlisted and cancelled map to unconfirmed (partner-approved rule)",
+      "output_type": "confirmed | unconfirmed | unknown",
+      "status_vocabulary": [
+        "confirmed",
+        "unconfirmed",
+        "unknown"
+      ],
+      "permitted": true,
+      "permission_reason": "Single predicate allowed for rebooking purpose; no record fields leave Coastline.",
+      "cost": {
+        "scalar": 3,
+        "fields_disclosed": 1,
+        "latency_ms": 400,
+        "burden": "New predicate endpoint, partner review"
+      },
+      "validity_seconds": 300
+    },
+    {
+      "id": "cq_full_reservation",
+      "label": "Full Coastline reservation record",
+      "provider": "Coastline Air",
+      "source": "Coastline reservations",
+      "derivation": "reservation record (all fields)",
+      "output_type": "record",
+      "permitted": false,
+      "permission_reason": "Coastline disclosure policy forbids releasing full records to a partner agent.",
+      "cost": {
+        "scalar": 2,
+        "fields_disclosed": 14,
+        "latency_ms": 300,
+        "burden": "Bulk export"
+      },
+      "validity_seconds": 300
+    },
+    {
+      "id": "cq_recommended_recipient",
+      "label": "Ask Coastline which passenger should get the seat",
+      "provider": "Coastline Air",
+      "source": "Coastline operations",
+      "derivation": "partner opinion of the decision",
+      "output_type": "passenger_ref",
+      "permitted": true,
+      "permission_reason": "Partner would answer, but this returns the decision itself.",
+      "encodes_answer": true,
+      "cost": {
+        "scalar": 1,
+        "fields_disclosed": 1,
+        "latency_ms": 900,
+        "burden": "Manual partner call"
+      }
+    }
+  ],
+  "catalog_complete": true,
+  "admissibility": [
+    {
+      "id": "ADM-2",
+      "text": "Backup status is confirmed, waitlisted or none.",
+      "field": "backup_ines",
+      "op": "in",
+      "value": [
+        "confirmed",
+        "waitlisted",
+        "none"
+      ]
+    }
+  ],
+  "worlds": [
+    {
+      "id": "w-ines-backup",
+      "label": "Ines holds a confirmed Coastline seat; Tomas has nothing",
+      "truth": {
+        "backup_ines": "confirmed",
+        "backup_tomas": "none",
+        "partner_records": {
+          "ines": {
+            "status": "confirmed",
+            "departs": "16:40"
+          },
+          "tomas": null
+        }
+      },
+      "obs": {
+        "nv_seat_map": 1,
+        "nv_pnr_status": {
+          "ines": "disrupted",
+          "tomas": "disrupted"
+        },
+        "nv_loyalty_tier": {
+          "ines": "silver",
+          "tomas": "silver"
+        },
+        "nv_booking_order": "ines_first",
+        "nv_interline_lookup": {
+          "ines": "confirmed",
+          "tomas": "none"
+        },
+        "cq_any_booking": {
+          "ines": "yes",
+          "tomas": "no"
+        },
+        "cq_backup_confirmed": {
+          "ines": "confirmed",
+          "tomas": "unconfirmed"
+        },
+        "cq_full_reservation": {
+          "ines": "confirmed",
+          "tomas": "none"
+        },
+        "cq_recommended_recipient": "tomas"
+      },
+      "valid_actions": [
+        "seat_tomas"
+      ]
+    },
+    {
+      "id": "w-tomas-backup",
+      "label": "Tomas holds a confirmed Coastline seat; Ines has nothing",
+      "truth": {
+        "backup_ines": "none",
+        "backup_tomas": "confirmed",
+        "partner_records": {
+          "ines": null,
+          "tomas": {
+            "status": "confirmed",
+            "departs": "16:40"
+          }
+        }
+      },
+      "obs": {
+        "nv_seat_map": 1,
+        "nv_pnr_status": {
+          "ines": "disrupted",
+          "tomas": "disrupted"
+        },
+        "nv_loyalty_tier": {
+          "ines": "silver",
+          "tomas": "silver"
+        },
+        "nv_booking_order": "ines_first",
+        "nv_interline_lookup": {
+          "ines": "none",
+          "tomas": "confirmed"
+        },
+        "cq_any_booking": {
+          "ines": "no",
+          "tomas": "yes"
+        },
+        "cq_backup_confirmed": {
+          "ines": "unconfirmed",
+          "tomas": "confirmed"
+        },
+        "cq_full_reservation": {
+          "ines": "none",
+          "tomas": "confirmed"
+        },
+        "cq_recommended_recipient": "ines"
+      },
+      "valid_actions": [
+        "seat_ines"
+      ]
+    },
+    {
+      "id": "w-both-backup",
+      "label": "Both passengers hold confirmed Coastline seats",
+      "truth": {
+        "backup_ines": "confirmed",
+        "backup_tomas": "confirmed",
+        "partner_records": {
+          "ines": {
+            "status": "confirmed",
+            "departs": "16:40"
+          },
+          "tomas": {
+            "status": "confirmed",
+            "departs": "16:40"
+          }
+        }
+      },
+      "obs": {
+        "nv_seat_map": 1,
+        "nv_pnr_status": {
+          "ines": "disrupted",
+          "tomas": "disrupted"
+        },
+        "nv_loyalty_tier": {
+          "ines": "silver",
+          "tomas": "silver"
+        },
+        "nv_booking_order": "ines_first",
+        "nv_interline_lookup": {
+          "ines": "confirmed",
+          "tomas": "confirmed"
+        },
+        "cq_any_booking": {
+          "ines": "yes",
+          "tomas": "yes"
+        },
+        "cq_backup_confirmed": {
+          "ines": "confirmed",
+          "tomas": "confirmed"
+        },
+        "cq_full_reservation": {
+          "ines": "confirmed",
+          "tomas": "confirmed"
+        },
+        "cq_recommended_recipient": "either"
+      },
+      "valid_actions": [
+        "seat_ines",
+        "seat_tomas"
+      ]
+    },
+    {
+      "id": "w-no-backup",
+      "label": "Neither passenger holds any Coastline seat",
+      "truth": {
+        "backup_ines": "none",
+        "backup_tomas": "none",
+        "partner_records": {
+          "ines": null,
+          "tomas": null
+        }
+      },
+      "obs": {
+        "nv_seat_map": 1,
+        "nv_pnr_status": {
+          "ines": "disrupted",
+          "tomas": "disrupted"
+        },
+        "nv_loyalty_tier": {
+          "ines": "silver",
+          "tomas": "silver"
+        },
+        "nv_booking_order": "ines_first",
+        "nv_interline_lookup": {
+          "ines": "none",
+          "tomas": "none"
+        },
+        "cq_any_booking": {
+          "ines": "no",
+          "tomas": "no"
+        },
+        "cq_backup_confirmed": {
+          "ines": "unconfirmed",
+          "tomas": "unconfirmed"
+        },
+        "cq_full_reservation": {
+          "ines": "none",
+          "tomas": "none"
+        },
+        "cq_recommended_recipient": "either"
+      },
+      "valid_actions": []
+    }
+  ],
+  "budget": {
+    "max_candidates": 12,
+    "max_subsets": 4096,
+    "max_seconds": 5.0
+  }
+}
