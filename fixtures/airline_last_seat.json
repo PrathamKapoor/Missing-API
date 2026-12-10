@@ -70,6 +70,12 @@
         "text": "Coastline reports waitlisted and cancelled bookings as unconfirmed for the coverage predicate.",
         "status": "unresolved",
         "owner_role": "partner_steward"
+      },
+      {
+        "id": "AS-5",
+        "text": "Northvale's GDS interline view shows Coastline's current confirmed, waitlisted and cancelled status at decision time.",
+        "status": "approved",
+        "owner_role": "partner_steward"
       }
     ],
     "success_criteria": "approved"
