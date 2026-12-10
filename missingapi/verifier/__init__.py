@@ -14,8 +14,10 @@ from typing import Iterable, Optional
 from ..contract import Finding, FrozenModel, RepairReport, SearchBudget
 
 
+from . import core, repair
+
 def verify(model: FrozenModel, scope: Optional[Iterable[str]] = None, unavailable: Iterable[str] = ()) -> Finding:
-    raise NotImplementedError("verifier lane has not landed yet")
+    return core.verify(model, scope, unavailable)
 
 
 def search_repairs(
@@ -24,7 +26,8 @@ def search_repairs(
     unavailable: Iterable[str] = (),
     budget: Optional[SearchBudget] = None,
 ) -> RepairReport:
-    raise NotImplementedError("verifier lane has not landed yet")
+    return repair.search_repairs(model, base_scope, unavailable, budget)
 
 
 __all__ = ["verify", "search_repairs"]
+
