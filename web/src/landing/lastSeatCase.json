@@ -1,0 +1,118 @@
+{
+  "source": {
+    "fixture": "airline-last-seat@r1",
+    "lag_fixture": "airline-interline-lag@r1",
+    "synthetic": true,
+    "regenerate": "python -m missingapi.landing --write"
+  },
+  "question": "Two disrupted passengers need the last seat on NV 417. Who should get it?",
+  "passengers": [
+    {
+      "id": "ines",
+      "name": "Ines Moreau"
+    },
+    {
+      "id": "tomas",
+      "name": "Tomas Reyes"
+    }
+  ],
+  "visible": [
+    {
+      "id": "nv_seat_map",
+      "label": "Seats left on NV 417",
+      "value": 1
+    },
+    {
+      "id": "nv_pnr_status",
+      "label": "Disruption status of each passenger",
+      "value": {
+        "ines": "disrupted",
+        "tomas": "disrupted"
+      }
+    },
+    {
+      "id": "nv_loyalty_tier",
+      "label": "Loyalty tier of each passenger",
+      "value": {
+        "ines": "silver",
+        "tomas": "silver"
+      }
+    },
+    {
+      "id": "nv_booking_order",
+      "label": "Which passenger booked first",
+      "value": "ines_first"
+    }
+  ],
+  "situations": [
+    {
+      "id": "w-ines-backup",
+      "backup_holder": "ines",
+      "label": "Ines holds a confirmed Coastline seat; Tomas has nothing",
+      "backup": {
+        "ines": "confirmed",
+        "tomas": "none"
+      },
+      "correct_action": "seat_tomas",
+      "correct_action_label": "Give the last NV 417 seat to Tomas Reyes",
+      "interline_lookup": {
+        "ines": "confirmed",
+        "tomas": "none"
+      }
+    },
+    {
+      "id": "w-tomas-backup",
+      "backup_holder": "tomas",
+      "label": "Tomas holds a confirmed Coastline seat; Ines has nothing",
+      "backup": {
+        "ines": "none",
+        "tomas": "confirmed"
+      },
+      "correct_action": "seat_ines",
+      "correct_action_label": "Give the last NV 417 seat to Ines Moreau",
+      "interline_lookup": {
+        "ines": "none",
+        "tomas": "confirmed"
+      }
+    }
+  ],
+  "verdicts": {
+    "agent_tools": "INFORMATION_GAP",
+    "agent_tools_headline": "The agent's tools return the same results in 2 situations that need different actions.",
+    "with_interline_lookup": "SUFFICIENT",
+    "with_lagging_lookup": "INFORMATION_GAP",
+    "with_lagging_lookup_headline": "The agent's tools return the same results in 2 situations that need different actions."
+  },
+  "repair": {
+    "verdict": "REPAIR_FOUND",
+    "optimality": "verified",
+    "min_cost": 3.0,
+    "minimal": [
+      [
+        "cq_backup_confirmed"
+      ]
+    ]
+  },
+  "interline_lookup": {
+    "id": "nv_interline_lookup",
+    "label": "Interline booking lookup (existing GDS view of partner segments)",
+    "freshness_seconds": 120
+  },
+  "lag_example": {
+    "id": "w-lag-tomas-new",
+    "label": "Tomas just confirmed on Coastline; Ines's seat was cancelled; the GDS view still shows the old state",
+    "lookup_shows": {
+      "ines": "confirmed",
+      "tomas": "none"
+    },
+    "backup": {
+      "ines": "none",
+      "tomas": "confirmed"
+    }
+  },
+  "as5": {
+    "id": "AS-5",
+    "text": "Northvale's GDS interline view shows Coastline's current confirmed, waitlisted and cancelled status at decision time.",
+    "owner_role": "partner_steward"
+  }
+}
