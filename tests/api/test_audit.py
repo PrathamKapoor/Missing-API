@@ -127,6 +127,22 @@ def test_proxy_fails_on_waitlist(client):
     assert result["after_verdict"] == "INFORMATION_GAP"
     assert result["passed"] is False
     assert any("waitlist" in failure["detail"].lower() for failure in result["failures"])
+    view = client.get(url, headers=headers()).json()
+    assert view["rehearsal"] == result
+    assert not view["proposal"]["candidate_ids"]
+
+
+def test_proxy_rehearsal_refusal_preserves_a_staged_passing_rehearsal(client):
+    url, _ = new_audit(client)
+    confirm_mapping(client, url)
+    passed = post(client, url + "/rehearsals", {"candidate_ids": [GOOD]})
+    assert passed["passed"]
+    response = client.post(url + "/rehearsals", headers=headers(), json={"candidate_ids": [PROXY]})
+    assert response.status_code == 409
+    assert "waitlisted" in response.json()["detail"]
+    current = client.get(url, headers=headers()).json()
+    assert current["proposal"]["candidate_ids"] == [GOOD]
+    assert current["rehearsal"] == passed
 
 
 def test_duplicate_release_uses_one_change_request(client):
@@ -206,3 +222,156 @@ def test_report_uses_sentences_and_audit_filename(client):
     assert "4 reviewed situations" in report["proof_scope"]
     assert "Investigator" in report["next_owner_action"]
     assert report["replay_command"] == f"python -m missingapi.replay check missingapi-{audit['audit_id']}-bundle.json"
+
+def test_investigator_findings_keep_counts_without_revealing_worlds(client):
+    url, _ = new_audit(client)
+    checked = post(client, url + "/verify")
+    review = client.get(url, headers=headers("qa")).json()["finding"]
+    audit = client.get(url, headers=headers()).json()
+    history = client.get(url + "/findings", headers=headers()).json()
+    for finding in (checked, audit["finding"], history[-1]):
+        assert [item["world_count"] for item in finding["classes"]] == [
+            len(item["world_ids"]) for item in review["classes"]
+        ]
+        assert finding["witnesses"][0]["witness_size"] == len(review["witnesses"][0]["world_ids"])
+        assert all(not item["world_ids"] for item in finding["classes"] + finding["witnesses"])
+        assert all(not item["valid_actions"] for item in finding["witnesses"])
+        assert all(world_id not in str(finding) for item in review["classes"] for world_id in item["world_ids"])
+
+
+def test_named_lookup_withdraws_the_proposal(client):
+    url, _ = new_audit(client)
+    confirm_mapping(client, url)
+    staged = post(client, url + "/candidates", {"candidate_ids": [GOOD]})
+    updated = lookup(client, url, staged["revision"])
+    label = next(item["label"] for item in updated["inventory"] if item["id"] == LOOKUP)
+    assert label in updated["proposal"]["reason"]
+    assert label in next(entry["summary"] for entry in updated["timeline"] if entry["kind"] == "withdrawn")
+    assert label in client.get(url + "/report", headers=headers()).json()["decision"]
+
+
+def test_waitlist_proxy_cannot_be_staged(client):
+    url, _ = new_audit(client)
+    response = client.post(url + "/candidates", headers=headers(), json={"candidate_ids": [PROXY]})
+    assert response.status_code == 409
+    assert "waitlisted" in response.json()["detail"].lower()
+    audit = client.get(url, headers=headers()).json()
+    assert not audit["proposal"]["candidate_ids"]
+    assert any("waitlisted" in entry["summary"].lower() for entry in audit["timeline"])
+
+
+def test_approval_rechecks_search_after_proposal_changes_the_digest(client, monkeypatch):
+    from missingapi import verifier
+
+    url, _ = new_audit(client)
+    clarified = confirm_mapping(client, url)
+    post(client, url + "/repairs")
+    staged = post(client, url + "/candidates", {"candidate_ids": [GOOD]})
+    assert staged["bundle_digest"] != clarified["bundle_digest"]
+    assert post(client, url + "/rehearsals", {"candidate_ids": [GOOD]})["passed"]
+    original = verifier.search_repairs
+
+    def inconclusive(*args, **kwargs):
+        result = original(*args, **kwargs)
+        return result.model_copy(update={"optimality": "unresolved"})
+
+    monkeypatch.setattr(verifier, "search_repairs", inconclusive)
+    response = client.post(url + "/approvals", headers=headers("service_owner"), json={
+        "decision": "approve", "bundle_digest": staged["bundle_digest"], "note": "",
+    })
+    assert response.status_code == 409
+    assert "minimal" in response.json()["detail"].lower()
+    audit = client.get(url, headers=headers()).json()
+    assert audit["state"] == "rehearsed"
+    assert audit["repair"]["optimality"] == "unresolved"
+    assert audit["approvals"] == []
+    assert any(entry["summary"] == response.json()["detail"] for entry in audit["timeline"])
+
+
+def test_withdrawal_supersedes_a_released_receipt(client):
+    url, _ = new_audit(client)
+    confirm_mapping(client, url)
+    ready = investigate(client, url)
+    for role in ("service_owner", "partner_steward"):
+        approve(client, url, ready["bundle_digest"], role)
+    receipt = post(client, url + "/release", {"idempotency_key": "release"}, "service_owner")
+    updated = lookup(client, url, ready["revision"])
+    assert updated["release"] is None
+    assert updated["superseded_release"]["change_request_id"] == receipt["change_request_id"]
+    assert updated["superseded_release"]["status"] == "superseded"
+    reason = updated["superseded_release"]["reason"]
+    assert "must not be acted on" in reason
+    assert all(not item["valid"] and reason in item["invalid_reason"] for item in updated["approvals"])
+    report = client.get(url + "/report", headers=headers()).json()
+    assert receipt["change_request_id"] in report["decision"]
+    assert "superseded" in report["decision"]
+    assert "must not be acted on" in report["decision"]
+    repeat = post(client, url + "/release", {"idempotency_key": "release"}, "service_owner")
+    assert repeat["status"] == "superseded"
+    assert repeat["receipt_id"] == receipt["receipt_id"]
+    assert client.post(url + "/release", headers=headers("service_owner"),
+                       json={"idempotency_key": "another"}).status_code == 409
+
+@pytest.mark.parametrize("tie", [False, True])
+def test_approval_requires_exact_minimal_set_and_accepts_ties(client, monkeypatch, tie):
+    from missingapi import fixtures
+
+    load = fixtures.load
+
+    def without_waitlisted_cases(fixture_id):
+        model = load(fixture_id)
+        model.worlds = model.worlds[:2]
+        if tie:
+            candidates = {candidate.id: candidate for candidate in model.candidates}
+            candidates[PROXY].cost.scalar = candidates[GOOD].cost.scalar
+        return model
+
+    monkeypatch.setattr(fixtures, "load", without_waitlisted_cases)
+    url, _ = new_audit(client)
+    confirm_mapping(client, url)
+    staged = post(client, url + "/candidates", {"candidate_ids": [GOOD]})
+    assert post(client, url + "/rehearsals", {"candidate_ids": [GOOD]})["passed"]
+    response = client.post(url + "/approvals", headers=headers("service_owner"), json={
+        "decision": "approve", "bundle_digest": staged["bundle_digest"], "note": "",
+    })
+    view = client.get(url, headers=headers()).json()
+    minimal = {tuple(item["candidates"]) for item in view["repair"]["minimal"]}
+    assert (PROXY,) in minimal
+    if tie:
+        assert (GOOD,) in minimal
+        assert response.status_code == 200
+        assert view["state"] == "awaiting_release_approval"
+    else:
+        assert (GOOD,) not in minimal
+        assert response.status_code == 409
+        assert view["state"] == "rehearsed"
+
+def test_unverified_legacy_bundle_loses_its_release_action(client, monkeypatch):
+    from missingapi import verifier
+
+    url, initial = new_audit(client)
+    confirm_mapping(client, url)
+    ready = investigate(client, url)
+    for role in ("service_owner", "partner_steward"):
+        approve(client, url, ready["bundle_digest"], role)
+
+    # Simulate a saved approval from before search results were bound to the bundle.
+    store = client.app.state.store
+    with store.transaction(write=True) as conn:
+        data = store.read(conn, initial["audit_id"])
+        data.pop("repair_bundle_digest")
+        store.save(conn, data)
+
+    original = verifier.search_repairs
+
+    def inconclusive(*args, **kwargs):
+        return original(*args, **kwargs).model_copy(update={"optimality": "unresolved"})
+
+    monkeypatch.setattr(verifier, "search_repairs", inconclusive)
+    response = client.post(url + "/release", headers=headers("service_owner"), json={"idempotency_key": "old"})
+    assert response.status_code == 409
+    changed = client.get(url, headers=headers()).json()
+    assert changed["state"] == "investigating"
+    assert changed["next_action"]["id"] != "release"
+    assert changed["repair_bundle_digest"] == ready["bundle_digest"]
+    assert all(not approval["valid"] for approval in changed["approvals"])

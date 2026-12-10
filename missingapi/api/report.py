@@ -14,7 +14,10 @@ def decision_for(audit):
     data = audit.data
     state = data["state"]
     if state == "withdrawn":
-        return "Withdrawn: the existing lookup settles the decision."
+        decision = data.get("withdrawal_reason", data["proposal"]["reason"] or "The existing lookup settles the decision.")
+        if audit.superseded_release:
+            decision += " " + audit.superseded_release["reason"]
+        return decision
     if state == "closed_no_repair":
         return "Keep the current interface. The reviewed catalog has no permitted repair."
     if state == "released":
@@ -87,7 +90,8 @@ def report_for(audit):
         limits.insert(0, "Synthetic fixture")
     return {"headline": finding.get("headline", "Investigation pending."),
             "verdict": VERDICTS[finding.get("verdict", "UNKNOWN")],
-            "decision": decision_for(audit), "blocker": blocker_for(finding, repair),
+            "decision": decision_for(audit), "blocker": audit.redact_world_ids(blocker_for(finding, repair)),
+            "superseded_release": audit.superseded_release,
             "proof_scope": proof, "next_owner_action": f'{action["role"].replace("_", " ").capitalize()}: {action["label"]}.',
             "replay_command": f'python -m missingapi.replay check missingapi-{data["audit_id"]}-bundle.json',
             "bundle_digest": audit.bundle_digest, "generated_at": now(), "mode": mode, "limits": limits}

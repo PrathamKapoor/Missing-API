@@ -5,12 +5,25 @@ from typing import Literal
 from pydantic import BaseModel
 
 from ..contract import (
-    CandidateEligibility, CandidateQuery, DecisionContract, Finding, ObservationSpec,
-    OperationMode, RepairReport, Role, VerifyVerdict,
+    CandidateEligibility, CandidateQuery, ClassFinding, DecisionContract, Finding, ObservationSpec,
+    OperationMode, RepairReport, Role, VerifyVerdict, Witness,
 )
 
 State = Literal["draft", "awaiting_domain_review", "frozen", "investigating", "verified",
                 "rehearsed", "awaiting_release_approval", "released", "withdrawn", "closed_no_repair"]
+
+
+class ClassFindingView(ClassFinding):
+    world_count: int
+
+
+class WitnessView(Witness):
+    witness_size: int
+
+
+class FindingView(Finding):
+    classes: list[ClassFindingView]
+    witnesses: list[WitnessView]
 
 
 class InventoryItem(ObservationSpec):
@@ -96,6 +109,11 @@ class Receipt(BaseModel):
     bundle_digest: str
 
 
+class SupersededReceipt(Receipt):
+    status: Literal["superseded"]
+    reason: str
+
+
 class Clarification(BaseModel):
     id: str
     question: str
@@ -156,12 +174,14 @@ class AuditView(BaseModel):
     contract: DecisionContract
     inventory: list[InventoryItem]
     candidates: list[CandidateItem]
-    finding: Finding | None
+    finding: FindingView | None
     repair: RepairReport | None
+    repair_bundle_digest: str | None = None
     proposal: Proposal
     rehearsal: Rehearsal | None
     approvals: list[Approval]
     release: Receipt | None
+    superseded_release: SupersededReceipt | None = None
     faults: dict[str, Literal["timeout", "ok"]]
     unavailable: list[str]
     clarifications: list[Clarification]

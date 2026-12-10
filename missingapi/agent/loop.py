@@ -76,7 +76,7 @@ def public_check(audit, finding):
         elif unknown.reason == "ambiguous_objective":
             requests.append({"question": "Confirm the reviewed objective and success criteria.",
                              "role": "service_owner"})
-    return {"verdict": finding.verdict, "headline": finding.headline, "scope": finding.scope,
+    return {"verdict": finding.verdict, "headline": audit.redact_world_ids(finding.headline), "scope": finding.scope,
             "unknown_reasons": sorted({item.reason for item in finding.unknowns}),
             "clarification_requests": requests}
 
@@ -114,7 +114,7 @@ def run_tool(audit, call, context):
             report = audit.repairs()
             ordered = [*report.minimal, *report.pareto, *report.sufficient_found]
             candidate_sets = list(dict.fromkeys(tuple(sorted(item.candidates)) for item in ordered if item.sufficient))
-            return {"verdict": report.verdict, "headline": report.headline, "min_cost": report.min_cost,
+            return {"verdict": report.verdict, "headline": audit.redact_world_ids(report.headline), "min_cost": report.min_cost,
                     "candidate_sets": [list(ids) for ids in candidate_sets],
                     "optimality": report.optimality,
                     "eligibility": [{"candidate_id": entry.candidate_id, "eligible": entry.eligible,

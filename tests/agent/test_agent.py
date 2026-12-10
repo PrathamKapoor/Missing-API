@@ -342,3 +342,18 @@ def test_replay_branches_to_script_when_reviewer_rejects_recorded_mapping(app_ar
     assert result["state"] == "closed_no_repair"
     assert result["repair"]["verdict"] == "NO_PERMITTED_REPAIR"
     assert any(entry["kind"] == "replay_diverged" for entry in result["timeline"])
+
+def test_live_recording_gets_a_service_repair_search_before_approval(app_args):
+    create_app, root = app_args
+    client = TestClient(create_app(root))
+    url, _ = new_audit(client)
+    confirm_mapping(client, url, "replay")
+    audit = investigate(client, url, "replay")
+    assert audit["state"] == "awaiting_release_approval"
+    assert audit["proposal"]["candidate_ids"] == [GOOD]
+    assert [item["candidates"] for item in audit["repair"]["minimal"]] == [[GOOD]]
+    assert not any(entry["kind"] == "tool:search_repairs" for entry in audit["timeline"])
+    service_steps = [entry for entry in audit["timeline"] if entry["kind"] == "service:search_repairs"]
+    assert len(service_steps) == 1
+    assert service_steps[0]["actor"] == "Audit service"
+    assert service_steps[0]["detail"]["bundle_digest"] == audit["bundle_digest"]

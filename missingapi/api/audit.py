@@ -5,8 +5,19 @@ from uuid import uuid4
 from fastapi import HTTPException
 
 from .. import fixtures, sandbox, verifier
-from ..contract import FrozenModel, digest
+from ..contract import FrozenModel, RepairReport, digest
 from ..store import now
+
+
+class ApprovalRefused(HTTPException):
+    def __init__(self, reason):
+        super().__init__(409, reason)
+
+
+class ProposalRefused(HTTPException):
+    def __init__(self, reason, rehearsal):
+        super().__init__(409, reason)
+        self.rehearsal = rehearsal
 
 
 def empty_proposal():
@@ -100,7 +111,27 @@ class Audit:
         for approval in self.data["approvals"]:
             if approval["valid"]:
                 approval.update(valid=False, invalid_reason=reason)
-        self.data["release"] = None
+        if self.data["release"]:
+            self.supersede_receipt(self.data["release"])
+            self.data["release"] = None
+
+    def supersede_receipt(self, released):
+        receipt = {**released, "status": "superseded"}
+        message = (f'The earlier change-request receipt for {receipt["change_request_id"]} '
+                   "is superseded and must not be acted on.")
+        receipt["reason"] = message
+        self.data.setdefault("superseded_releases", []).append(receipt)
+        for approval in self.data["approvals"]:
+            if approval["bundle_digest"] == receipt["bundle_digest"]:
+                approval.update(valid=False, invalid_reason=message)
+        self.log("release_superseded", message, receipt_id=receipt["receipt_id"],
+                 bundle_digest=receipt["bundle_digest"])
+        return receipt
+
+    @property
+    def superseded_release(self):
+        receipts = self.data.get("superseded_releases", [])
+        return max(receipts, key=lambda receipt: receipt["at"], default=None)
 
     def revise(self, reason, *, contract=False, resume=False):
         self.data["revision"] += 1
@@ -114,7 +145,7 @@ class Audit:
             for clarification in self.data["clarifications"]:
                 if clarification["status"] == "open":
                     clarification.update(status="answered", answer="Superseded by a newer audit revision.")
-        self.data.update(finding=None, repair=None, rehearsal=None)
+        self.data.update(finding=None, repair=None, repair_bundle_digest=None, rehearsal=None)
         if self.data["proposal"]["candidate_ids"]:
             self.data["proposal"].update(status="proposed", contract_draft=None)
         self.state("awaiting_domain_review", reason)
@@ -130,7 +161,7 @@ class Audit:
         if self.data["state"] in {"withdrawn", "released", "closed_no_repair"}:
             raise HTTPException(409, "Audit is closed. Revise its inputs before continuing.")
 
-    def verify(self, scope=None):
+    def verify(self, scope=None, *, previous_scope=None):
         self.freeze()
         current_scope = self.scope if scope is None else scope
         finding = verifier.verify(self.model, scope=current_scope, unavailable=self.unavailable)
@@ -141,12 +172,8 @@ class Audit:
         if current_scope != self.scope:
             return finding
         self.data["finding"] = value
-        if finding.verdict == "SUFFICIENT" and self.data["state"] != "released":
-            if self.data["proposal"]["candidate_ids"]:
-                self.data["proposal"].update(status="withdrawn", contract_draft=None,
-                                             reason="The existing lookup settles the decision.")
-                self.invalidate("The existing lookup settles the decision.")
-            self.state("withdrawn", "The existing lookup settles the decision.")
+        if finding.verdict == "SUFFICIENT" and self.data["state"] not in {"released", "withdrawn"}:
+            self.withdraw(previous_scope)
         elif self.data["state"] not in {"released", "withdrawn", "closed_no_repair",
                                         "rehearsed", "awaiting_release_approval"}:
             if finding.verdict == "UNKNOWN":
@@ -155,12 +182,30 @@ class Audit:
                 self.state("verified", "Stored the verifier's finding for the frozen model.")
         return finding
 
+    def withdraw(self, previous_scope):
+        proposal = self.data["proposal"]
+        reason = "The existing lookup inventory settles the decision."
+        added = set(self.scope) - set(previous_scope or [])
+        if previous_scope is not None and added:
+            before = verifier.verify(self.model, scope=previous_scope, unavailable=self.unavailable)
+            if before.verdict != "SUFFICIENT":
+                names = ", ".join(o.label for o in self.model.observations if o.id in added)
+                verb = "tells" if len(added) == 1 else "tell"
+                reason = f"{names} already {verb} the situations apart."
+        if proposal["candidate_ids"]:
+            providers = ", ".join(sorted({c.provider for c in self.candidates(proposal["candidate_ids"])}))
+            reason += f" The proposed query from {providers} is withdrawn."
+            proposal.update(status="withdrawn", contract_draft=None, reason=reason)
+            self.invalidate(reason)
+        self.data["withdrawal_reason"] = reason
+        self.state("withdrawn", reason)
+
     def refresh_finding(self):
         finding = self.data["finding"]
         if finding is None or finding["unavailable"] != self.unavailable:
             self.verify()
 
-    def repairs(self):
+    def repairs(self, *, service_step=False):
         self.refresh_finding()
         repair = verifier.search_repairs(self.model, base_scope=self.scope, unavailable=self.unavailable)
         blocked = self.assumption_blocks()
@@ -168,8 +213,17 @@ class Audit:
             if entry.rejection == "source_unavailable" and entry.candidate_id in blocked:
                 entry.reason = self.assumption_reason(blocked[entry.candidate_id][0])
         self.data["repair"] = repair.model_dump(mode="json")
+        self.data["repair_bundle_digest"] = self.bundle_digest
         ref = self.store.artifact(self.data["repair"])
-        self.log("repair_search", "Compared candidate subsets in the verifier.", verdict=repair.verdict, artifact_ref=ref)
+        if service_step:
+            event(self.data, "Audit service", "service:search_repairs", self.redact_world_ids(repair.headline),
+                  verdict=repair.verdict, bundle_digest=self.bundle_digest, artifact_ref=ref,
+                  minimal_sets=[item.candidates for item in repair.minimal], min_cost=repair.min_cost)
+        else:
+            self.log("repair_search", "Compared candidate subsets in the verifier.", verdict=repair.verdict, artifact_ref=ref)
+        selected = set(self.data["proposal"]["candidate_ids"])
+        if not self.is_minimal_repair(repair, selected):
+            self.reopen_approval("The current search must certify the staged repair before approval.")
         if repair.verdict == "NO_PERMITTED_REPAIR" and repair.search.complete:
             if any(c.permitted and c.id in self.fault_unavailable for c in self.model.candidates):
                 self.state("investigating", "A permitted candidate source is unavailable. Restore it before closing.")
@@ -194,8 +248,17 @@ class Audit:
             if candidate.id in blocked:
                 raise HTTPException(409, self.assumption_reason(blocked[candidate.id][0]))
         self.active()
-        self.freeze()
         selected = [candidate.id for candidate in candidates]
+        if selected == [sandbox.EXISTS]:
+            result = self.rehearsal_result(candidates, unavailable=set(self.unavailable) - {sandbox.EXISTS})
+            failure = next((f for f in result.failures if f.candidate_id == sandbox.EXISTS
+                            and "waitlisted" in f.detail), None)
+            if failure:
+                reason = f"The proposal is refused. {failure.detail}"
+                ref = self.store.artifact(result.model_dump(mode="json"))
+                self.log("proposal_refused", reason, candidate_ids=selected, artifact_ref=ref)
+                raise ProposalRefused(reason, result)
+        self.freeze()
         proposal = self.data["proposal"]
         if proposal["candidate_ids"] == selected and proposal["status"] in {"proposed", "approved"}:
             return
@@ -211,13 +274,18 @@ class Audit:
         self.active()
         selected = [c.id for c in candidates]
         if selected != self.data["proposal"]["candidate_ids"] or self.data["proposal"]["status"] == "denied":
-            self.propose(selected, "Selected for sandbox rehearsal.")
+            try:
+                self.propose(selected, "Selected for sandbox rehearsal.")
+            except ProposalRefused as refusal:
+                if self.data["proposal"]["candidate_ids"]:
+                    raise
+                result = refusal.rehearsal
+                if sandbox.EXISTS in self.unavailable:
+                    result = self.rehearsal_result(candidates, unavailable=self.unavailable)
+                self.data["rehearsal"] = result.model_dump(mode="json")
+                return result
         self.refresh_finding()
-        rejected_by_search = {entry["candidate_id"] for entry in (self.data["repair"] or {}).get("eligibility", [])
-                              if not entry["eligible"] and entry["rejection"] != "source_unavailable"}
-        ineligible = {c.id for c in candidates if not c.permitted or not c.source_available or c.encodes_answer
-                      or (set(c.derivable_from_existing) and set(c.derivable_from_existing) <= set(self.scope))}
-        result = sandbox.rehearse(self.model, self.scope, candidates, self.unavailable, ineligible | rejected_by_search)
+        result = self.rehearsal_result(candidates, unavailable=self.unavailable)
         self.data["rehearsal"] = result.model_dump(mode="json")
         if self.data["proposal"]["status"] != "withdrawn":
             self.data["proposal"]["contract_draft"] = result.contract_draft.model_dump(mode="json")
@@ -233,11 +301,55 @@ class Audit:
                 self.state("investigating", "Resolve the failed or unavailable rehearsal evidence.")
         return result
 
+    def rehearsal_result(self, candidates, *, unavailable):
+        rejected_by_search = {entry["candidate_id"] for entry in (self.data["repair"] or {}).get("eligibility", [])
+                              if not entry["eligible"] and entry["rejection"] != "source_unavailable"}
+        ineligible = {c.id for c in candidates if not c.permitted or not c.source_available or c.encodes_answer
+                      or (set(c.derivable_from_existing) and set(c.derivable_from_existing) <= set(self.scope))}
+        return sandbox.rehearse(self.model, self.scope, candidates, unavailable, ineligible | rejected_by_search)
+
+    @staticmethod
+    def is_minimal_repair(repair, selected):
+        return (repair.verdict == "REPAIR_FOUND" and repair.optimality == "verified"
+                and any(item.sufficient and set(item.candidates) == selected for item in repair.minimal))
+
+    def reopen_approval(self, reason):
+        if self.data["state"] == "awaiting_release_approval":
+            self.invalidate(reason)
+            proposal = self.data["proposal"]
+            if proposal["status"] == "approved":
+                proposal["status"] = "proposed"
+            self.state("investigating", reason)
+
+    def refuse_approval(self, reason):
+        self.reopen_approval(reason)
+        self.log("approval_refused", reason, candidate_ids=self.data["proposal"]["candidate_ids"],
+                 bundle_digest=self.bundle_digest)
+        raise ApprovalRefused(reason)
+
     def request_approval(self):
         if self.open_question():
-            raise HTTPException(409, "Resolve the open clarification before requesting approval.")
-        if not (self.data["rehearsal"] or {}).get("passed") or self.data["proposal"]["status"] not in {"proposed", "approved"}:
-            raise HTTPException(409, "A passing rehearsal of the staged proposal is required.")
+            self.refuse_approval("Resolve the open clarification before requesting approval.")
+        proposal = self.data["proposal"]
+        if proposal["status"] not in {"proposed", "approved"} or not proposal["candidate_ids"]:
+            self.refuse_approval("Stage a candidate proposal before requesting approval.")
+        if self.data["repair"] is None or self.data.get("repair_bundle_digest") != self.bundle_digest:
+            repair = self.repairs(service_step=True)
+        else:
+            repair = RepairReport.model_validate(self.data["repair"])
+        selected = set(proposal["candidate_ids"])
+        if not self.is_minimal_repair(repair, selected):
+            reason = "Approval requires a verified minimal repair or verified tie for this bundle."
+            if selected == {sandbox.EXISTS}:
+                result = self.rehearsal_result(self.candidates(selected), unavailable=self.unavailable)
+                semantic_failure = next((f.detail for f in result.failures if f.candidate_id == sandbox.EXISTS
+                                         and "waitlisted" in f.detail), None)
+                if semantic_failure:
+                    reason += f" {semantic_failure}"
+            self.refuse_approval(reason)
+        rehearsal = self.data["rehearsal"] or {}
+        if not rehearsal.get("passed") or set(rehearsal["candidate_ids"]) != selected:
+            self.refuse_approval("A passing rehearsal of the staged proposal is required.")
         self.state("awaiting_release_approval", "Requested service owner and partner steward approval.")
 
     def ask(self, question, role, assumption_id=None):
@@ -297,23 +409,41 @@ class Audit:
         action_id, label, role, hint = actions[data["state"]]
         return {"id": action_id, "label": label, "role": role, "hint": hint}
 
+    def redact_world_ids(self, text):
+        if not text:
+            return text
+        ids = sorted({w.id for w in self.model.worlds if w.id}, key=len, reverse=True)
+        if not ids:
+            return text
+        alternatives = "|".join(re.escape(world_id) for world_id in ids)
+        return re.sub(r"(?<![\w-])(?:" + alternatives + r")(?![\w-])", "a reviewed situation", text)
+
     def presented_unknowns(self, unknowns):
         hidden = {world.id for world in self.model.worlds}
-        return [{**item, "scope": [entry for entry in item["scope"] if entry not in hidden]}
+        return [{**item, "scope": [entry for entry in item["scope"] if entry not in hidden],
+                 "detail": self.redact_world_ids(item["detail"]),
+                 "clarification_request": self.redact_world_ids(item.get("clarification_request"))}
                 for item in unknowns]
 
     def presented_finding(self, finding, reviewer):
-        if finding is None or reviewer:
-            return finding
-        return {**finding, "unknowns": self.presented_unknowns(finding["unknowns"]),
-                "classes": [{**item, "world_ids": []} for item in finding["classes"]],
-                "witnesses": [{**item, "world_ids": [], "valid_actions": {}} for item in finding["witnesses"]],
+        if finding is None:
+            return None
+        classes = [{**item, "world_count": len(item["world_ids"])} for item in finding["classes"]]
+        witnesses = [{**item, "witness_size": len(item["world_ids"])} for item in finding["witnesses"]]
+        if reviewer:
+            return {**finding, "classes": classes, "witnesses": witnesses}
+        return {**finding, "headline": self.redact_world_ids(finding["headline"]),
+                "cross_check": {**finding["cross_check"], "detail": self.redact_world_ids(finding["cross_check"]["detail"])},
+                "unknowns": self.presented_unknowns(finding["unknowns"]),
+                "classes": [{**item, "world_ids": []} for item in classes],
+                "witnesses": [{**item, "world_ids": [], "valid_actions": {}} for item in witnesses],
                 "infeasible": []}
 
     def presented_repair(self, repair, reviewer):
         if repair is None or reviewer:
             return repair
-        return {**repair, "unknowns": self.presented_unknowns(repair["unknowns"])}
+        return {**repair, "headline": self.redact_world_ids(repair["headline"]),
+                "unknowns": self.presented_unknowns(repair["unknowns"])}
 
     def presented_rehearsal(self, rehearsal, reviewer):
         if rehearsal is None or reviewer:
@@ -340,7 +470,7 @@ class Audit:
             inventory.append({**item.model_dump(mode="json"), "usable": reason is None, "unusable_reason": reason})
         return {**data, "fixture_id": model.fixture_id, "title": model.title, "summary": model.summary,
                 "synthetic": model.synthetic, "contract": model.contract, "inventory": inventory,
-                "run": data.get("run_control") or {"status": "idle"},
+                "run": data.get("run_control") or {"status": "idle"}, "superseded_release": self.superseded_release,
                 "finding": self.presented_finding(data["finding"], reviewer),
                 "repair": self.presented_repair(data["repair"], reviewer),
                 "rehearsal": self.presented_rehearsal(data["rehearsal"], reviewer),

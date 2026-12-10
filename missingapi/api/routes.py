@@ -9,18 +9,18 @@ from typing import Annotated, Literal
 from uuid import uuid4
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Query
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
 from .. import fixtures, verifier
 from ..agent import trueforge
 from ..agent.loop import TERMINAL, run_worker
 from ..agent.providers import DEFAULT_MODEL, RECORDINGS, ModelProbe, select_route
-from ..contract import SCHEMA_VERSION, Assumption, Finding, OperationMode, RepairReport, Role
+from ..contract import SCHEMA_VERSION, Assumption, OperationMode, RepairReport, Role
 from ..store import Store, now
-from .audit import Audit, load_model, new_audit, require_revision
+from .audit import ApprovalRefused, Audit, ProposalRefused, load_model, new_audit, require_revision
 from .report import report_for
-from .views import AuditView, Receipt, Rehearsal
+from .views import AuditView, FindingView, Receipt, Rehearsal, SupersededReceipt
 
 DEMO = "airline-last-seat"
 REVIEWERS = ("service_owner", "partner_steward", "qa")
@@ -209,20 +209,21 @@ def create_app(home=None, *, live_enabled=False, record_live=False, recordings=R
             if observation is None:
                 raise HTTPException(422, "Select an existing observation ID.")
             if observation.in_inventory != body.in_inventory:
+                previous_scope = audit.scope
                 observation.in_inventory = body.in_inventory
                 audit.revise("Authorized observation inventory changed.")
                 audit.log("inventory", "Updated the existing observation inventory.", observation_id=observation.id,
                           in_inventory=observation.in_inventory)
-                audit.verify()
+                audit.verify(previous_scope=previous_scope)
             return audit.view(principal.reviewer)
 
-    @app.post("/api/audits/{audit_id}/verify", response_model=Finding)
+    @app.post("/api/audits/{audit_id}/verify", response_model=FindingView)
     def verify(audit_id: str, principal: Principal):
         principal.require(*REVIEWERS, "investigator")
         with audit_for(audit_id, principal, write=True) as (audit, _):
             return audit.presented_finding(audit.verify().model_dump(mode="json"), principal.reviewer)
 
-    @app.get("/api/audits/{audit_id}/findings", response_model=list[Finding])
+    @app.get("/api/audits/{audit_id}/findings", response_model=list[FindingView])
     def findings(audit_id: str, principal: Principal):
         with audit_for(audit_id, principal) as (audit, _):
             return [audit.presented_finding(finding, principal.reviewer) for finding in audit.data["findings"]]
@@ -312,7 +313,10 @@ def create_app(home=None, *, live_enabled=False, record_live=False, recordings=R
     def candidates(audit_id: str, body: CandidateSelection, principal: Principal):
         principal.require("investigator")
         with audit_for(audit_id, principal, write=True) as (audit, _):
-            audit.propose(body.candidate_ids, "Staged by the investigator.")
+            try:
+                audit.propose(body.candidate_ids, "Staged by the investigator.")
+            except ProposalRefused as refusal:
+                return JSONResponse({"detail": refusal.detail}, status_code=refusal.status_code)
             return audit.view(principal.reviewer)
 
     @app.post("/api/audits/{audit_id}/repairs", response_model=RepairReport)
@@ -329,7 +333,10 @@ def create_app(home=None, *, live_enabled=False, record_live=False, recordings=R
                 staged = audit.data["proposal"]["candidate_ids"]
                 if staged != sorted(set(body.candidate_ids)):
                     raise HTTPException(403, "Only the investigator may stage different candidates.")
-            result = audit.rehearse(body.candidate_ids)
+            try:
+                result = audit.rehearse(body.candidate_ids)
+            except ProposalRefused as refusal:
+                return JSONResponse({"detail": refusal.detail}, status_code=refusal.status_code)
             return audit.presented_rehearsal(result.model_dump(mode="json"), principal.reviewer)
 
     @app.post("/api/audits/{audit_id}/faults", response_model=AuditView)
@@ -354,7 +361,7 @@ def create_app(home=None, *, live_enabled=False, record_live=False, recordings=R
             selected = audit.data["proposal"]["candidate_ids"]
             if selected:
                 audit.data["proposal"].update(status="proposed", contract_draft=None)
-            audit.data["repair"] = None
+            audit.data.update(repair=None, repair_bundle_digest=None)
             if (audit.data["rehearsal"] or {}).get("passed"):
                 audit.data["rehearsal"] = None
             changed_ids = set(old_unavailable) ^ set(audit.fault_unavailable)
@@ -377,7 +384,10 @@ def create_app(home=None, *, live_enabled=False, record_live=False, recordings=R
             if audit.bundle_digest != body.bundle_digest:
                 raise HTTPException(409, "Approval digest is stale.")
             audit.active()
-            audit.request_approval()
+            try:
+                audit.request_approval()
+            except ApprovalRefused as refusal:
+                return JSONResponse({"detail": refusal.detail}, status_code=refusal.status_code)
             for entry in audit.data["approvals"]:
                 if entry["valid"] and (entry["role"] == principal.role or body.decision == "deny"):
                     entry.update(valid=False, invalid_reason="Superseded by a reviewer decision.")
@@ -395,17 +405,26 @@ def create_app(home=None, *, live_enabled=False, record_live=False, recordings=R
                 audit.data["proposal"]["status"] = "approved"
             return audit.view(principal.reviewer)
 
-    @app.post("/api/audits/{audit_id}/release", response_model=Receipt)
+    @app.post("/api/audits/{audit_id}/release", response_model=SupersededReceipt | Receipt)
     def release(audit_id: str, body: Release, principal: Principal):
         principal.require("service_owner")
         with audit_for(audit_id, principal, write=True) as (audit, conn):
             bundle = audit.bundle_digest
             existing = store.release(conn, audit_id, body.idempotency_key, bundle)
             if existing:
+                superseded = next((old for old in audit.data.get("superseded_releases", [])
+                                   if old["receipt_id"] == existing["receipt_id"]), None)
+                if superseded:
+                    return superseded
+                if existing["bundle_digest"] != bundle or audit.data["state"] == "withdrawn":
+                    return audit.supersede_receipt(existing)
                 return existing
-            if (audit.data["state"] != "awaiting_release_approval" or valid_approvers(audit) != set(APPROVERS)
-                    or not (audit.data["rehearsal"] or {}).get("passed")):
+            if audit.data["state"] != "awaiting_release_approval" or valid_approvers(audit) != set(APPROVERS):
                 raise HTTPException(409, "Release requires a passing rehearsal and both current approvals.")
+            try:
+                audit.request_approval()
+            except ApprovalRefused as refusal:
+                return JSONResponse({"detail": refusal.detail}, status_code=refusal.status_code)
             receipt = {"receipt_id": uuid4().hex, "change_request_id": "CR-" + uuid4().hex,
                        "bundle_digest": bundle, "at": now()}
             store.release(conn, audit_id, body.idempotency_key, bundle, receipt)
