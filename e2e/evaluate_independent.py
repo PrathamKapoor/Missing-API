@@ -58,14 +58,25 @@ def _run_via_replay(path: Path) -> tuple[str, str]:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Evaluate independent fixtures against private labels.")
-    parser.add_argument("--labels", required=True, help="Path to private labels.json")
+    parser = argparse.ArgumentParser(description="Evaluate fixtures against labels.")
+    parser.add_argument("--labels", required=True, help="Path to labels.json")
+    parser.add_argument(
+        "--fixtures",
+        default=str(FIXTURE_DIR),
+        help="Directory of fixture JSON files (default: fixtures/independent)",
+    )
+    parser.add_argument(
+        "--offline",
+        action="store_true",
+        help="Force the replay path even when the server is up",
+    )
     args = parser.parse_args()
 
+    fixture_dir = Path(args.fixtures)
     labels: dict[str, Any] = json.loads(Path(args.labels).read_text(encoding="utf-8"))
-    use_api = _server_up()
+    use_api = False if args.offline else _server_up()
     mode = "API" if use_api else "replay"
-    print(f"Evaluating independent fixtures via {mode}...")
+    print(f"Evaluating fixtures in {fixture_dir} via {mode}...")
 
     unknown_count = 0
     false_sufficiency = 0
@@ -76,7 +87,7 @@ def main() -> int:
     print(header)
     print("-" * len(header))
 
-    for path in sorted(FIXTURE_DIR.glob("*.json")):
+    for path in sorted(fixture_dir.glob("*.json")):
         data = json.loads(path.read_text(encoding="utf-8"))
         fid = data["fixture_id"]
         exp = labels[fid]

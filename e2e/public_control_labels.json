@@ -1,0 +1,15 @@
+{
+  "_note": "Public control labels derived from fixtures/airline_*.json using in-inventory observations as scope.",
+  "airline-last-seat": {
+    "verify_verdict": "INFORMATION_GAP",
+    "repair_verdict": "REPAIR_FOUND"
+  },
+  "airline-mixed-feasibility": {
+    "verify_verdict": "TASK_INFEASIBLE",
+    "repair_verdict": "REPAIR_FOUND"
+  },
+  "airline-interline-lag": {
+    "verify_verdict": "INFORMATION_GAP",
+    "repair_verdict": "REPAIR_FOUND"
+  }
+}
