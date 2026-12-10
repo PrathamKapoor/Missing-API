@@ -1,0 +1,15 @@
+{
+  "schema_version": "1.0.0",
+  "fixture_id": "airline-last-seat",
+  "mode": "simulated",
+  "turns": [
+    {"name": "inspect_inventory"},
+    {"name": "read_policy", "args": {"span_id": "POL-2"}},
+    {"name": "run_checker"},
+    {"name": "list_candidate_catalog"},
+    {"name": "search_repairs"},
+    {"name": "propose_candidates", "args": {"ids": ["cq_backup_confirmed"], "rationale": "Confirm coverage under POL-2 using a permitted predicate."}},
+    {"name": "rehearse", "args": {"ids": ["cq_backup_confirmed"]}},
+    {"name": "request_approval", "args": {"summary": "Review the verified confirmation predicate."}}
+  ]
+}

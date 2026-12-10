@@ -1,0 +1,454 @@
+"""FastAPI routes for the audit service."""
+from contextlib import contextmanager
+from dataclasses import asdict, dataclass
+import os
+import re
+from pathlib import Path
+from typing import Annotated, Literal
+from uuid import uuid4
+
+from fastapi import Depends, FastAPI, Header, HTTPException, Query
+from fastapi.responses import FileResponse
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints
+
+from .. import fixtures, verifier
+from ..agent import trueforge
+from ..agent.loop import investigate as execute_investigation
+from ..agent.providers import RECORDINGS, select_route
+from ..contract import SCHEMA_VERSION, Assumption, Finding, OperationMode, RepairReport, Role
+from ..store import Store, now
+from .audit import Audit, load_model, new_audit, require_revision
+from .views import AuditView, Receipt, Rehearsal
+
+DEMO = "airline-last-seat"
+REVIEWERS = ("service_owner", "partner_steward", "qa")
+APPROVERS = ("service_owner", "partner_steward")
+ROLES = (*REVIEWERS, "investigator", "evaluator")
+Text = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
+Ids = Annotated[list[Text], Field(min_length=1)]
+
+
+class Input(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+class CreateAudit(Input):
+    fixture_id: Text
+    idempotency_key: Text
+
+
+class EditContract(Input):
+    expected_revision: int = Field(ge=1, strict=True)
+    assumptions: list[Assumption] | None = None
+    success_criteria: Literal["approved", "ambiguous"] | None = None
+
+
+class EditInventory(Input):
+    expected_revision: int = Field(ge=1, strict=True)
+    observation_id: Text
+    in_inventory: bool = Field(strict=True)
+
+
+class CandidateSelection(Input):
+    candidate_ids: Ids
+
+
+class Investigation(Input):
+    mode: OperationMode | None = None
+
+
+class Answer(Input):
+    answer: Text
+
+
+class Fault(Input):
+    source_id: Text
+    mode: Literal["timeout", "recover"]
+
+
+class Approval(Input):
+    decision: Literal["approve", "deny"]
+    bundle_digest: Text
+    note: str = ""
+
+
+class Release(Input):
+    idempotency_key: Text
+
+
+@dataclass
+class Session:
+    principal: str
+    role: Role
+
+    @property
+    def reviewer(self):
+        return self.role in REVIEWERS
+
+    def require(self, *roles):
+        if self.role not in roles:
+            raise HTTPException(403, "This role is not authorized for the action.")
+
+
+def authenticate(x_principal: Annotated[str | None, Header()] = None,
+                 x_role: Annotated[str | None, Header()] = None):
+    if not x_principal or not x_principal.strip() or not x_role or not x_role.strip():
+        raise HTTPException(401, "X-Principal and X-Role are required.")
+    if x_role not in ROLES:
+        raise HTTPException(403, "Unrecognized session role.")
+    return Session(x_principal.strip(), x_role)
+
+
+Principal = Annotated[Session, Depends(authenticate)]
+
+
+def report_for(audit):
+    data = audit.data
+    finding = data["finding"]
+    approval = audit.next_action()
+    blockers = (finding or {}).get("unknowns", [])
+    return {"headline": finding["headline"] if finding else "Investigation pending.",
+            "verdict": finding["verdict"] if finding else "UNKNOWN",
+            "blocker": blockers[0]["reason"] if blockers else "",
+            "proof_scope": ", ".join(finding["scope"] if finding else audit.scope),
+            "next_owner_action": approval["label"], "decision": data["proposal"]["status"],
+            "replay_command": "python -m missingapi.replay check bundle.json",
+            "bundle_digest": audit.bundle_digest, "generated_at": now(), "mode": data["mode"],
+            "limits": ["Finite frozen model and authorized observation scope.",
+                       "Synthetic partner rehearsal." if audit.model.synthetic else "Model-scoped evidence.",
+                       "Repair optimality: " + data["repair"]["optimality"] if data["repair"] else "No repair search recorded."]}
+
+
+def create_app(home=None, *, live_enabled=False, record_live=False, recordings=RECORDINGS, web_dist=None):
+    root = Path(home if home is not None else os.environ.get("MISSINGAPI_HOME", "var"))
+    store = Store(root)
+    recordings = Path(recordings)
+    dist = Path(web_dist) if web_dist is not None else Path(__file__).resolve().parents[2] / "web" / "dist"
+    app = FastAPI(title="The Missing API", version=SCHEMA_VERSION, docs_url="/api/docs",
+                  redoc_url=None, openapi_url="/api/openapi.json")
+    app.state.store = store
+
+    def route(fixture_id=DEMO, requested=None, *, allow_live=True):
+        return select_route(fixture_id, requested, live_enabled=live_enabled and allow_live, recordings=recordings)
+
+    @contextmanager
+    def audit_for(audit_id, principal, *, write=False):
+        with store.transaction(write=write) as conn:
+            data = store.read(conn, audit_id)
+            if data is None:
+                raise HTTPException(404, "Audit not found.")
+            audit = Audit(data, store, principal.principal)
+            yield audit, conn
+            if write:
+                store.save(conn, data)
+
+    def create(conn, fixture_id, key, actor, *, reset=False):
+        existing = store.find_creation(conn, key)
+        if existing is not None:
+            return Audit(existing, store, actor)
+        model = load_model(fixture_id)
+        if reset:
+            conn.execute("DELETE FROM audits")
+        data = new_audit(model, route(fixture_id, allow_live=False), actor)
+        store.create(conn, key, data)
+        return Audit(data, store, actor)
+
+    def reset(actor):
+        with store.transaction(write=True) as conn:
+            return create(conn, DEMO, "demo-reset-" + uuid4().hex, actor, reset=True).view()
+
+    app.state.reset_demo = reset
+
+    @app.get("/api/health")
+    def health(mode: OperationMode | None = Query(default=None)):
+        return {"ok": True, "schema_version": SCHEMA_VERSION,
+                "routes": {"investigator": asdict(route(requested=mode)), "trueforge": trueforge.health()}}
+
+    @app.get("/api/fixtures")
+    def list_fixtures(principal: Principal):
+        return [{"fixture_id": model.fixture_id, "title": model.title, "summary": model.summary,
+                 "synthetic": model.synthetic} for model in map(fixtures.load, fixtures.list_fixtures())]
+
+    @app.post("/api/demo/reset", response_model=AuditView)
+    def reset_demo(principal: Principal):
+        principal.require(*REVIEWERS, "investigator")
+        return reset(principal.principal)
+
+    @app.post("/api/audits", response_model=AuditView)
+    def create_audit(body: CreateAudit, principal: Principal):
+        principal.require(*REVIEWERS, "investigator")
+        with store.transaction(write=True) as conn:
+            return create(conn, body.fixture_id, body.idempotency_key, principal.principal).view(principal.reviewer)
+
+    @app.get("/api/audits", response_model=list[AuditView])
+    def list_audits(principal: Principal):
+        with store.transaction() as conn:
+            return [Audit(data, store, principal.principal).view(principal.reviewer) for data in store.list(conn)]
+
+    @app.get("/api/audits/{audit_id}", response_model=AuditView)
+    def get_audit(audit_id: str, principal: Principal):
+        with audit_for(audit_id, principal) as (audit, _):
+            return audit.view(principal.reviewer)
+
+    @app.put("/api/audits/{audit_id}/contract", response_model=AuditView)
+    def edit_contract(audit_id: str, body: EditContract, principal: Principal):
+        principal.require("service_owner")
+        with audit_for(audit_id, principal, write=True) as (audit, _):
+            require_revision(audit.data, body.expected_revision)
+            if body.assumptions is None and body.success_criteria is None:
+                raise HTTPException(422, "Specify assumptions or success criteria.")
+            if body.assumptions is not None:
+                if len({a.id for a in body.assumptions}) != len(body.assumptions):
+                    raise HTTPException(422, "Assumption IDs must be unique.")
+                audit.model.contract.assumptions = body.assumptions
+            if body.success_criteria is not None:
+                audit.model.contract.success_criteria = body.success_criteria
+            audit.revise("Decision contract revision changed.", contract=True)
+            return audit.view(principal.reviewer)
+
+    @app.post("/api/audits/{audit_id}/inventory", response_model=AuditView)
+    def inventory(audit_id: str, body: EditInventory, principal: Principal):
+        principal.require("service_owner")
+        with audit_for(audit_id, principal, write=True) as (audit, _):
+            require_revision(audit.data, body.expected_revision)
+            observation = next((o for o in audit.model.observations if o.id == body.observation_id), None)
+            if observation is None:
+                raise HTTPException(422, "Select an existing observation ID.")
+            if observation.in_inventory != body.in_inventory:
+                observation.in_inventory = body.in_inventory
+                audit.revise("Authorized observation inventory changed.")
+                audit.log("inventory", "Updated the existing observation inventory.", observation_id=observation.id,
+                          in_inventory=observation.in_inventory)
+                audit.verify()
+            return audit.view(principal.reviewer)
+
+    @app.post("/api/audits/{audit_id}/verify", response_model=Finding)
+    def verify(audit_id: str, principal: Principal):
+        principal.require(*REVIEWERS, "investigator")
+        with audit_for(audit_id, principal, write=True) as (audit, _):
+            return audit.presented_finding(audit.verify().model_dump(mode="json"), principal.reviewer)
+
+    @app.get("/api/audits/{audit_id}/findings", response_model=list[Finding])
+    def findings(audit_id: str, principal: Principal):
+        with audit_for(audit_id, principal) as (audit, _):
+            return [audit.presented_finding(finding, principal.reviewer) for finding in audit.data["findings"]]
+
+    @app.post("/api/audits/{audit_id}/investigate", response_model=AuditView)
+    def investigate(audit_id: str, principal: Principal, body: Investigation | None = None):
+        principal.require("investigator")
+        with audit_for(audit_id, principal) as (audit, _):
+            run = audit.data["run"]
+            if audit.open_question() or audit.data["state"] in {
+                "released", "withdrawn", "closed_no_repair", "awaiting_release_approval"
+            }:
+                return audit.view(principal.reviewer)
+            requested = body.mode if body else None
+            if requested is None and run:
+                requested = run["route"][0]
+            fixture_id = audit.model.fixture_id
+        selected = route(fixture_id, requested)
+        if not selected.available:
+            raise HTTPException(503, selected.detail)
+        data = execute_investigation(store, audit_id, principal.principal, selected, recordings,
+                                     record=record_live and selected.mode == "live")
+        return Audit(data, store, principal.principal).view(principal.reviewer)
+
+    @app.post("/api/audits/{audit_id}/clarifications/{cid}/answer", response_model=AuditView)
+    def clarify(audit_id: str, cid: str, body: Answer, principal: Principal):
+        with audit_for(audit_id, principal, write=True) as (audit, _):
+            question = next((q for q in audit.data["clarifications"] if q["id"] == cid), None)
+            if question is None:
+                raise HTTPException(404, "Clarification not found.")
+            principal.require(question["addressed_to_role"])
+            if question["status"] == "answered":
+                if question["answer"] != body.answer:
+                    raise HTTPException(409, "Clarification is already answered.")
+                return audit.view(principal.reviewer)
+            question.update(status="answered", answer=body.answer)
+            unknowns = (audit.data["finding"] or {}).get("unknowns", [])
+            observations = {scope for item in unknowns if item["reason"] in {"disputed_semantics", "unenumerated_source"}
+                            for scope in item["scope"]}
+            changed = False
+            if principal.role == "partner_steward" and body.answer.casefold().rstrip(".!") == "confirmed":
+                named = set(re.findall(r"[A-Za-z0-9_-]+", question["question"]))
+                for spec in audit.model.observations:
+                    if spec.id in observations and spec.id in named:
+                        spec.enumerated, spec.disputed = True, False
+                        changed = True
+            if changed:
+                audit.revise("The partner steward clarified source semantics.", resume=True)
+                audit.freeze()
+                audit.state("investigating", "Resume the checker with the clarified source semantics.")
+            if audit.data["run"]:
+                for entry in audit.data["run"]["history"]:
+                    if entry["result"].get("clarification_id") == cid:
+                        entry["result"].update(status="answered", semantics_updated=changed)
+            audit.log("clarification_answered", "The addressed reviewer answered the clarification.", clarification_id=cid)
+            return audit.view(principal.reviewer)
+
+    @app.post("/api/audits/{audit_id}/candidates", response_model=AuditView)
+    def candidates(audit_id: str, body: CandidateSelection, principal: Principal):
+        principal.require("investigator")
+        with audit_for(audit_id, principal, write=True) as (audit, _):
+            audit.propose(body.candidate_ids, "Staged by the investigator.")
+            return audit.view(principal.reviewer)
+
+    @app.post("/api/audits/{audit_id}/repairs", response_model=RepairReport)
+    def repairs(audit_id: str, principal: Principal):
+        principal.require(*REVIEWERS, "investigator")
+        with audit_for(audit_id, principal, write=True) as (audit, _):
+            return audit.presented_repair(audit.repairs().model_dump(mode="json"), principal.reviewer)
+
+    @app.post("/api/audits/{audit_id}/rehearsals", response_model=Rehearsal)
+    def rehearsals(audit_id: str, body: CandidateSelection, principal: Principal):
+        principal.require(*REVIEWERS, "investigator")
+        with audit_for(audit_id, principal, write=True) as (audit, _):
+            if principal.role != "investigator":
+                staged = audit.data["proposal"]["candidate_ids"]
+                if staged != sorted(set(body.candidate_ids)):
+                    raise HTTPException(403, "Only the investigator may stage different candidates.")
+            result = audit.rehearse(body.candidate_ids)
+            return audit.presented_rehearsal(result.model_dump(mode="json"), principal.reviewer)
+
+    @app.post("/api/audits/{audit_id}/faults", response_model=AuditView)
+    def faults(audit_id: str, body: Fault, principal: Principal):
+        principal.require("qa")
+        with audit_for(audit_id, principal, write=True) as (audit, _):
+            if audit.data["state"] == "released":
+                raise HTTPException(409, "Fault drills require an unreleased audit revision.")
+            specs = [*audit.model.observations, *audit.model.candidates]
+            known = {name for spec in specs for name in (spec.id, spec.source, spec.provider)}
+            if body.source_id not in known:
+                raise HTTPException(422, "Unknown source ID.")
+            mode = "timeout" if body.mode == "timeout" else "ok"
+            old_unavailable = audit.unavailable
+            if audit.data["faults"].get(body.source_id, "ok") == mode:
+                return audit.view(principal.reviewer)
+            audit.data["faults"][body.source_id] = mode
+            audit.log("source_fault", "Updated synthetic source availability.", source_id=body.source_id, mode=mode)
+            if old_unavailable == audit.unavailable:
+                return audit.view(principal.reviewer)
+            audit.invalidate("Source availability changed.")
+            selected = audit.data["proposal"]["candidate_ids"]
+            if selected:
+                audit.data["proposal"].update(status="proposed", contract_draft=None)
+            audit.data["repair"] = None
+            if (audit.data["rehearsal"] or {}).get("passed"):
+                audit.data["rehearsal"] = None
+            changed_ids = set(old_unavailable) ^ set(audit.unavailable)
+            affected_step = "run_checker" if changed_ids.intersection(audit.scope) else (
+                "rehearse" if changed_ids.intersection(selected) else "search_repairs"
+            )
+            rewind_investigation(audit.data, affected_step)
+            if audit.data["state"] != "draft":
+                audit.state("investigating", "Recheck evidence after the source availability change.")
+                if mode == "timeout":
+                    audit.verify()
+                    if set(selected) & set(audit.unavailable) and audit.data["state"] != "withdrawn":
+                        audit.rehearse(selected)
+            return audit.view(principal.reviewer)
+
+    @app.post("/api/audits/{audit_id}/approvals", response_model=AuditView)
+    def approve(audit_id: str, body: Approval, principal: Principal):
+        principal.require(*APPROVERS)
+        with audit_for(audit_id, principal, write=True) as (audit, _):
+            if audit.bundle_digest != body.bundle_digest:
+                raise HTTPException(409, "Approval digest is stale.")
+            audit.active()
+            audit.request_approval()
+            for entry in audit.data["approvals"]:
+                if entry["valid"] and (entry["role"] == principal.role or body.decision == "deny"):
+                    entry.update(valid=False, invalid_reason="Superseded by a reviewer decision.")
+            approval = {"principal": principal.principal, "role": principal.role, "decision": body.decision,
+                        "bundle_digest": body.bundle_digest, "at": now(), "valid": True, "invalid_reason": None}
+            audit.data["approvals"].append(approval)
+            ref = store.artifact({**approval, "note": body.note})
+            audit.log("approval", "Recorded a reviewer decision.", role=principal.role, decision=body.decision,
+                      artifact_ref=ref)
+            if body.decision == "deny":
+                audit.data["proposal"].update(status="denied", reason=body.note or "Reviewer denied the change request.")
+                audit.data["run"] = None
+                audit.state("investigating", "A reviewer denied the change request.")
+            elif valid_approvers(audit) == set(APPROVERS):
+                audit.data["proposal"]["status"] = "approved"
+            return audit.view(principal.reviewer)
+
+    @app.post("/api/audits/{audit_id}/release", response_model=Receipt)
+    def release(audit_id: str, body: Release, principal: Principal):
+        principal.require("service_owner")
+        with audit_for(audit_id, principal, write=True) as (audit, conn):
+            bundle = audit.bundle_digest
+            existing = store.release(conn, audit_id, body.idempotency_key, bundle)
+            if existing:
+                return existing
+            if (audit.data["state"] != "awaiting_release_approval" or valid_approvers(audit) != set(APPROVERS)
+                    or not (audit.data["rehearsal"] or {}).get("passed")):
+                raise HTTPException(409, "Release requires a passing rehearsal and both current approvals.")
+            receipt = {"receipt_id": uuid4().hex, "change_request_id": "CR-" + uuid4().hex,
+                       "bundle_digest": bundle, "at": now()}
+            store.release(conn, audit_id, body.idempotency_key, bundle, receipt)
+            store.artifact(receipt)
+            audit.data["release"] = receipt
+            audit.data["proposal"]["status"] = "released"
+            audit.state("released", "Created the approved change request and release receipt.")
+            return receipt
+
+    @app.get("/api/audits/{audit_id}/evidence")
+    def evidence(audit_id: str, principal: Principal):
+        principal.require(*REVIEWERS)
+        with audit_for(audit_id, principal) as (audit, _):
+            return {"worlds": [world.model_dump(mode="json") for world in audit.model.worlds]}
+
+    @app.get("/api/audits/{audit_id}/report")
+    def report(audit_id: str, principal: Principal):
+        with audit_for(audit_id, principal) as (audit, _):
+            return report_for(audit)
+
+    @app.get("/api/audits/{audit_id}/bundle")
+    def bundle(audit_id: str, principal: Principal):
+        principal.require(*REVIEWERS)
+        with audit_for(audit_id, principal) as (audit, _):
+            finding = audit.data["finding"]
+            repair = audit.data["repair"]
+            if finding is None or finding["unavailable"] != audit.unavailable:
+                finding = verifier.verify(audit.model, scope=audit.scope,
+                                          unavailable=audit.unavailable).model_dump(mode="json")
+                repair = None
+            return {"model": audit.model.model_dump(mode="json"), "scope": audit.scope,
+                    "unavailable": audit.unavailable, "finding": finding, "repair": repair}
+
+    @app.get("/{path:path}", include_in_schema=False)
+    def workbench(path: str):
+        if path == "api" or path.startswith("api/"):
+            raise HTTPException(404, "API route not found.")
+        static_file = (dist / path).resolve()
+        if not static_file.is_relative_to(dist.resolve()):
+            raise HTTPException(404)
+        if static_file.is_file():
+            return FileResponse(static_file)
+        index = dist / "index.html"
+        if index.is_file():
+            return FileResponse(index)
+        raise HTTPException(404, "Workbench build is unavailable.")
+
+    return app
+
+
+def rewind_investigation(data, step):
+    run = data["run"]
+    if not run or run["pending"]:
+        return
+    for index, entry in enumerate(run["history"]):
+        if entry["call"]["name"] == step:
+            # Reuse the original model turn and rerun its tool with current inputs.
+            run["pending"] = {"call": entry["call"], "attempt": 0}
+            run["history"] = run["history"][:index]
+            run["finished"] = False
+            return
+    if run["finished"]:
+        data["run"] = None
+
+
+def valid_approvers(audit):
+    return {entry["role"] for entry in audit.data["approvals"] if entry["valid"]
+            and entry["bundle_digest"] == audit.bundle_digest and entry["decision"] == "approve"}
