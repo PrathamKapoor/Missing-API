@@ -32,7 +32,15 @@ export function ApprovalScreen({ view, worlds, role, busy, onApprove, onRelease,
           inventory invalidates the approval.
         </p>
         {view.proposal.status === 'withdrawn' && (
-          <p className="notice" data-tone="info">The proposal was withdrawn because an existing lookup settles the decision. There is nothing to approve.</p>
+          <>
+            {view.superseded_release && (
+              <p className="notice" data-tone="warn" role="alert">
+                <Status s="fail">Do not act on the earlier release</Status>{' '}
+                It was released before the proposal was withdrawn. {view.superseded_release.reason}
+              </p>
+            )}
+            <p className="notice" data-tone="info">{view.proposal.reason || 'An existing lookup settles the decision.'} There is nothing to approve.</p>
+          </>
         )}
       </section>
       {view.proposal.status === 'withdrawn' ? <StaleList view={view} stale={stale} /> : <>

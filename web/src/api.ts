@@ -86,6 +86,7 @@ export interface AuditView {
   proposal: { status: string; candidate_ids: string[]; reason: string; contract_draft?: Record<string, unknown> | null };
   rehearsal: Rehearsal | null; approvals: Approval[];
   release: { receipt_id: string; change_request_id: string; at: string; bundle_digest: string } | null;
+  superseded_release?: { receipt_id: string; change_request_id: string; at: string; bundle_digest: string; status: 'superseded'; reason: string } | null;
   faults: Record<string, string>; unavailable: string[]; clarifications: Clarification[];
   checkpoints: Checkpoint[]; timeline: TimelineEntry[]; next_action: NextAction | null;
   run?: { status: 'idle' | 'running' | 'paused' | 'finished' | 'failed'; started_at?: string | null; step?: string | null; error?: string | null } | null;
