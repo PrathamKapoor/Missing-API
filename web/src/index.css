@@ -396,3 +396,6 @@ table.data tr[data-best='true'] td { background: var(--covered-wash); }
 @media (prefers-reduced-motion: reduce) {
   * { scroll-behavior: auto !important; transition: none !important; animation: none !important; }
 }
+
+/* Long commands wrap instead of widening the page on narrow screens. */
+pre.code { white-space: pre-wrap; overflow-wrap: anywhere; max-width: 100%; }

@@ -281,12 +281,28 @@ export default function App() {
                 </button>
               </div>
             )}
-            {view.unavailable.length > 0 && (
-              <p className="notice" data-tone="warn" style={{ marginBottom: 24 }}>
-                <Status s="unknown">Source down</Status>{' '}
-                {view.unavailable.join(', ')} is not answering. Results that depend on it stay Unknown until it returns.
-              </p>
-            )}
+            {(() => {
+              const pendingIds = new Set(view.contract.assumptions.filter((a) => a.status !== 'approved').map((a) => a.id));
+              const waiting = view.candidates.filter((c) => view.unavailable.includes(c.id)
+                && [...(c.derivation ?? '').matchAll(/\bAS-\d+\b/g)].some((m) => pendingIds.has(m[0])));
+              const waitingIds = new Set(waiting.map((c) => c.id));
+              const down = view.unavailable.filter((id) => !waitingIds.has(id));
+              return <>
+                {down.length > 0 && (
+                  <p className="notice" data-tone="warn" style={{ marginBottom: 24 }}>
+                    <Status s="unknown">Source down</Status>{' '}
+                    {down.join(', ')} {down.length === 1 ? 'is' : 'are'} not answering. Results that depend on {down.length === 1 ? 'it' : 'them'} stay Unknown until {down.length === 1 ? 'it returns' : 'they return'}.
+                  </p>
+                )}
+                {waiting.length > 0 && stage !== 'case' && (
+                  <p className="notice" data-tone="info" style={{ marginBottom: 24 }}>
+                    <Status s="unknown">Waiting on the partner</Status>{' '}
+                    {waiting.map((c) => c.id).join(', ')} cannot be used until the partner steward confirms {
+                      [...new Set(waiting.flatMap((c) => [...(c.derivation ?? '').matchAll(/\bAS-\d+\b/g)].map((m) => m[0]).filter((id) => pendingIds.has(id))))].join(', ')}.
+                  </p>
+                )}
+              </>;
+            })()}
             {stage === 'case' && <CaseScreen view={view} busy={busy} canInvestigate={role === 'investigator'} onInvestigate={handlers.investigate} />}
             {stage === 'investigation' && <InvestigationScreen view={view} role={role} busy={busy} onInvestigate={handlers.investigate} onAnswer={handlers.answer} onFault={handlers.fault} />}
             {stage === 'finding' && <FindingScreen view={view} worlds={worlds} evidenceError={evidenceError} busy={busy} onVerify={handlers.verify} />}
