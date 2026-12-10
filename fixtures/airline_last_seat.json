@@ -64,6 +64,12 @@
         "text": "A waitlisted partner booking cannot become confirmed before 14:30.",
         "status": "approved",
         "owner_role": "partner_steward"
+      },
+      {
+        "id": "AS-4",
+        "text": "Coastline reports waitlisted and cancelled bookings as unconfirmed for the coverage predicate.",
+        "status": "unresolved",
+        "owner_role": "partner_steward"
       }
     ],
     "success_criteria": "approved"
@@ -167,7 +173,7 @@
       "label": "Does the passenger hold a confirmed Coastline seat before 18:00?",
       "provider": "Coastline Air",
       "source": "Coastline reservations",
-      "derivation": "status(reservation) = confirmed and departs < coverage_deadline; waitlisted and cancelled map to unconfirmed (partner-approved rule)",
+      "derivation": "status(reservation) = confirmed and departs < coverage_deadline; waitlisted and cancelled map to unconfirmed (mapping pending partner confirmation, AS-4)",
       "output_type": "confirmed | unconfirmed | unknown",
       "status_vocabulary": [
         "confirmed",

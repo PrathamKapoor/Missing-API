@@ -1,4 +1,5 @@
 """Audit state transitions shared by HTTP endpoints and investigator tools."""
+import re
 from uuid import uuid4
 
 from fastapi import HTTPException
@@ -18,7 +19,8 @@ def new_audit(model, route, actor):
         "mode": route.mode, "mode_detail": route.detail, "state": "draft",
         "proposal": empty_proposal(), "finding": None, "findings": [], "repair": None, "rehearsal": None,
         "approvals": [], "release": None, "faults": {}, "clarifications": [],
-        "checkpoints": [], "timeline": [], "run": None,
+        "checkpoints": [], "timeline": [], "run": None, "fixture_revision": model.revision,
+        "mode_model": route.model,
     }
     event(data, actor, "created", "Created the audit draft.")
     return data
@@ -58,8 +60,27 @@ class Audit:
     def scope(self):
         return sorted(o.id for o in self.model.observations if o.in_inventory and "investigator" in o.allowed_roles)
 
+    def assumption_blocks(self):
+        assumptions = {a.id: a for a in self.model.contract.assumptions if a.status != "approved"}
+        blocked = {}
+        for candidate in self.model.candidates:
+            required = set(re.findall(r"\bAS-\d+\b", candidate.derivation)) & assumptions.keys()
+            if required:
+                blocked[candidate.id] = [assumptions[aid] for aid in sorted(required)]
+        return blocked
+
+    @staticmethod
+    def assumption_reason(assumption):
+        if assumption.status == "rejected":
+            return f"Partner did not confirm the status mapping ({assumption.id})"
+        return f"Awaiting confirmation of the status mapping ({assumption.id})"
+
     @property
     def unavailable(self):
+        return sorted(set(self.fault_unavailable) | self.assumption_blocks().keys())
+
+    @property
+    def fault_unavailable(self):
         faults = self.data["faults"]
         return sorted(spec.id for spec in [*self.model.observations, *self.model.candidates]
                       if faults.get(spec.id) == "timeout" or faults.get(spec.source) == "timeout"
@@ -142,12 +163,18 @@ class Audit:
     def repairs(self):
         self.refresh_finding()
         repair = verifier.search_repairs(self.model, base_scope=self.scope, unavailable=self.unavailable)
+        blocked = self.assumption_blocks()
+        for entry in repair.eligibility:
+            if entry.rejection == "source_unavailable" and entry.candidate_id in blocked:
+                entry.reason = self.assumption_reason(blocked[entry.candidate_id][0])
         self.data["repair"] = repair.model_dump(mode="json")
         ref = self.store.artifact(self.data["repair"])
         self.log("repair_search", "Compared candidate subsets in the verifier.", verdict=repair.verdict, artifact_ref=ref)
         if repair.verdict == "NO_PERMITTED_REPAIR" and repair.search.complete:
-            if any(c.permitted and c.id in self.unavailable for c in self.model.candidates):
+            if any(c.permitted and c.id in self.fault_unavailable for c in self.model.candidates):
                 self.state("investigating", "A permitted candidate source is unavailable. Restore it before closing.")
+            elif any(a.status == "unresolved" for items in blocked.values() for a in items):
+                self.state("investigating", "A partner assumption needs confirmation before closing.")
             elif self.data["state"] not in {"withdrawn", "released"}:
                 self.state("closed_no_repair", "The reviewed catalog has no permitted repair.")
         if self.model.contract.success_criteria == "ambiguous":
@@ -162,6 +189,10 @@ class Audit:
 
     def propose(self, ids, rationale):
         candidates = self.candidates(ids)
+        blocked = self.assumption_blocks()
+        for candidate in candidates:
+            if candidate.id in blocked:
+                raise HTTPException(409, self.assumption_reason(blocked[candidate.id][0]))
         self.active()
         self.freeze()
         selected = [candidate.id for candidate in candidates]
@@ -209,8 +240,14 @@ class Audit:
             raise HTTPException(409, "A passing rehearsal of the staged proposal is required.")
         self.state("awaiting_release_approval", "Requested service owner and partner steward approval.")
 
-    def ask(self, question, role):
+    def ask(self, question, role, assumption_id=None):
+        if assumption_id:
+            assumption = next((a for a in self.model.contract.assumptions if a.id == assumption_id), None)
+            if not assumption or assumption.status != "unresolved" or assumption.owner_role != role:
+                raise HTTPException(422, "Ask the owning role about an unresolved assumption.")
+            question = f"Can you confirm this source rule? {assumption.text}"
         clarification = {"id": uuid4().hex, "question": question, "asked_by": self.actor, "addressed_to_role": role,
+                         "assumption_id": assumption_id, "options": ["Confirmed", "Not confirmed"] if assumption_id else [],
                          "status": "open", "answer": None, "at": now()}
         self.data["clarifications"].append(clarification)
         self.state("investigating", "Paused for an authorized clarification.")
@@ -239,7 +276,7 @@ class Audit:
         if data["state"] == "investigating" and self.model.contract.success_criteria == "ambiguous":
             return {"id": "review_contract", "label": "Review the decision contract", "role": "service_owner",
                     "hint": "Resolve the ambiguous success criteria before verifying the decision."}
-        if data["state"] == "investigating" and self.unavailable:
+        if data["state"] == "investigating" and self.fault_unavailable:
             return {"id": "recover", "label": "Recover the unavailable source", "role": "qa",
                     "hint": "Resume evidence collection after restoring the source."}
         unresolved = (data["finding"] or {}).get("unknowns", [])
@@ -303,6 +340,7 @@ class Audit:
             inventory.append({**item.model_dump(mode="json"), "usable": reason is None, "unusable_reason": reason})
         return {**data, "fixture_id": model.fixture_id, "title": model.title, "summary": model.summary,
                 "synthetic": model.synthetic, "contract": model.contract, "inventory": inventory,
+                "run": data.get("run_control") or {"status": "idle"},
                 "finding": self.presented_finding(data["finding"], reviewer),
                 "repair": self.presented_repair(data["repair"], reviewer),
                 "rehearsal": self.presented_rehearsal(data["rehearsal"], reviewer),

@@ -4,6 +4,7 @@ from dataclasses import asdict, dataclass
 import os
 import re
 from pathlib import Path
+from threading import Thread
 from typing import Annotated, Literal
 from uuid import uuid4
 
@@ -13,11 +14,12 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
 from .. import fixtures, verifier
 from ..agent import trueforge
-from ..agent.loop import investigate as execute_investigation
-from ..agent.providers import RECORDINGS, select_route
+from ..agent.loop import TERMINAL, run_worker
+from ..agent.providers import DEFAULT_MODEL, RECORDINGS, ModelProbe, select_route
 from ..contract import SCHEMA_VERSION, Assumption, Finding, OperationMode, RepairReport, Role
 from ..store import Store, now
 from .audit import Audit, load_model, new_audit, require_revision
+from .report import report_for
 from .views import AuditView, Receipt, Rehearsal
 
 DEMO = "airline-last-seat"
@@ -102,34 +104,26 @@ def authenticate(x_principal: Annotated[str | None, Header()] = None,
 Principal = Annotated[Session, Depends(authenticate)]
 
 
-def report_for(audit):
-    data = audit.data
-    finding = data["finding"]
-    approval = audit.next_action()
-    blockers = (finding or {}).get("unknowns", [])
-    return {"headline": finding["headline"] if finding else "Investigation pending.",
-            "verdict": finding["verdict"] if finding else "UNKNOWN",
-            "blocker": blockers[0]["reason"] if blockers else "",
-            "proof_scope": ", ".join(finding["scope"] if finding else audit.scope),
-            "next_owner_action": approval["label"], "decision": data["proposal"]["status"],
-            "replay_command": "python -m missingapi.replay check bundle.json",
-            "bundle_digest": audit.bundle_digest, "generated_at": now(), "mode": data["mode"],
-            "limits": ["Finite frozen model and authorized observation scope.",
-                       "Synthetic partner rehearsal." if audit.model.synthetic else "Model-scoped evidence.",
-                       "Repair optimality: " + data["repair"]["optimality"] if data["repair"] else "No repair search recorded."]}
-
-
 def create_app(home=None, *, live_enabled=False, record_live=False, recordings=RECORDINGS, web_dist=None):
     root = Path(home if home is not None else os.environ.get("MISSINGAPI_HOME", "var"))
     store = Store(root)
+    probe = ModelProbe()
+    with store.transaction(write=True) as conn:
+        for data in store.list(conn):
+            control = data.get("run_control")
+            if control and control["status"] == "running":
+                completed = data["state"] in TERMINAL or (data["run"] or {}).get("finished")
+                control.update(status="finished" if completed else "paused", token=None)
+                store.save(conn, data)
     recordings = Path(recordings)
     dist = Path(web_dist) if web_dist is not None else Path(__file__).resolve().parents[2] / "web" / "dist"
     app = FastAPI(title="The Missing API", version=SCHEMA_VERSION, docs_url="/api/docs",
                   redoc_url=None, openapi_url="/api/openapi.json")
     app.state.store = store
 
-    def route(fixture_id=DEMO, requested=None, *, allow_live=True):
-        return select_route(fixture_id, requested, live_enabled=live_enabled and allow_live, recordings=recordings)
+    def route(fixture_id=DEMO, requested=None, on_attempt=None, *, allow_live=True):
+        return select_route(fixture_id, requested, live_enabled=live_enabled and allow_live,
+                            recordings=recordings, probe=probe, on_attempt=on_attempt)
 
     @contextmanager
     def audit_for(audit_id, principal, *, write=False):
@@ -233,25 +227,38 @@ def create_app(home=None, *, live_enabled=False, record_live=False, recordings=R
         with audit_for(audit_id, principal) as (audit, _):
             return [audit.presented_finding(finding, principal.reviewer) for finding in audit.data["findings"]]
 
-    @app.post("/api/audits/{audit_id}/investigate", response_model=AuditView)
+    @app.post("/api/audits/{audit_id}/investigate", response_model=AuditView, status_code=202)
     def investigate(audit_id: str, principal: Principal, body: Investigation | None = None):
         principal.require("investigator")
         with audit_for(audit_id, principal) as (audit, _):
-            run = audit.data["run"]
-            if audit.open_question() or audit.data["state"] in {
-                "released", "withdrawn", "closed_no_repair", "awaiting_release_approval"
-            }:
+            if (audit.data.get("run_control") or {}).get("status") == "running":
+                return audit.view(principal.reviewer)
+        with audit_for(audit_id, principal, write=True) as (audit, _):
+            data = audit.data
+            control = data.get("run_control") or {}
+            if control.get("status") == "running" or audit.open_question():
+                return audit.view(principal.reviewer)
+            if data["state"] in TERMINAL:
+                if control.get("status") == "paused":
+                    control.update(status="finished", token=None)
                 return audit.view(principal.reviewer)
             requested = body.mode if body else None
-            if requested is None and run:
-                requested = run["route"][0]
-            fixture_id = audit.model.fixture_id
-        selected = route(fixture_id, requested)
-        if not selected.available:
-            raise HTTPException(503, selected.detail)
-        data = execute_investigation(store, audit_id, principal.principal, selected, recordings,
-                                     record=record_live and selected.mode == "live")
-        return Audit(data, store, principal.principal).view(principal.reviewer)
+            if requested is None:
+                if data["run"]:
+                    requested = data["run"]["route"][0]
+                elif control.get("status") in {"paused", "failed"}:
+                    requested = control.get("requested")
+            token = uuid4().hex
+            data["run_control"] = {"status": "running", "started_at": control.get("started_at") or now(),
+                                   "step": "Selecting provider", "error": None, "token": token,
+                                   "requested": requested}
+            if requested == "live" or (requested is None and live_enabled and os.environ.get("GEMINI_API_KEY")):
+                model = (os.environ.get("MISSINGAPI_MODEL") or DEFAULT_MODEL).removeprefix("models/")
+                data.update(mode="live", mode_model=model, mode_detail="Checking the live Gemini route.")
+            view = audit.view(principal.reviewer)
+        Thread(target=run_worker, args=(store, audit_id, token, route, recordings),
+               kwargs={"record": record_live}, name=f"audit-{audit_id}", daemon=True).start()
+        return view
 
     @app.post("/api/audits/{audit_id}/clarifications/{cid}/answer", response_model=AuditView)
     def clarify(audit_id: str, cid: str, body: Answer, principal: Principal):
@@ -264,6 +271,13 @@ def create_app(home=None, *, live_enabled=False, record_live=False, recordings=R
                 if question["answer"] != body.answer:
                     raise HTTPException(409, "Clarification is already answered.")
                 return audit.view(principal.reviewer)
+            assumption_id = question.get("assumption_id")
+            assumption = None
+            if assumption_id:
+                if body.answer.casefold() not in {"confirmed", "not confirmed"}:
+                    raise HTTPException(422, "Select Confirmed or Not confirmed.")
+                assumption = next(a for a in audit.model.contract.assumptions if a.id == assumption_id)
+                assumption.status = "approved" if body.answer.casefold() == "confirmed" else "rejected"
             question.update(status="answered", answer=body.answer)
             unknowns = (audit.data["finding"] or {}).get("unknowns", [])
             observations = {scope for item in unknowns if item["reason"] in {"disputed_semantics", "unenumerated_source"}
@@ -275,15 +289,23 @@ def create_app(home=None, *, live_enabled=False, record_live=False, recordings=R
                     if spec.id in observations and spec.id in named:
                         spec.enumerated, spec.disputed = True, False
                         changed = True
-            if changed:
+            if assumption:
+                audit.revise(f"The {principal.role.replace('_', ' ')} marked {assumption.id} {assumption.status}.",
+                             contract=True, resume=True)
+                audit.freeze()
+                audit.state("investigating", "Resume with the reviewed partner assumption.")
+            elif changed:
                 audit.revise("The partner steward clarified source semantics.", resume=True)
                 audit.freeze()
                 audit.state("investigating", "Resume the checker with the clarified source semantics.")
             if audit.data["run"]:
                 for entry in audit.data["run"]["history"]:
                     if entry["result"].get("clarification_id") == cid:
-                        entry["result"].update(status="answered", semantics_updated=changed)
-            audit.log("clarification_answered", "The addressed reviewer answered the clarification.", clarification_id=cid)
+                        entry["result"].update(status="answered", semantics_updated=bool(assumption or changed))
+                        if assumption:
+                            entry["result"].update(assumption_id=assumption.id, assumption_status=assumption.status)
+            audit.log("clarification_answered", "The addressed reviewer answered the clarification.", clarification_id=cid,
+                      assumption_id=assumption_id, assumption_status=assumption.status if assumption else None)
             return audit.view(principal.reviewer)
 
     @app.post("/api/audits/{audit_id}/candidates", response_model=AuditView)
@@ -321,12 +343,12 @@ def create_app(home=None, *, live_enabled=False, record_live=False, recordings=R
             if body.source_id not in known:
                 raise HTTPException(422, "Unknown source ID.")
             mode = "timeout" if body.mode == "timeout" else "ok"
-            old_unavailable = audit.unavailable
+            old_unavailable = audit.fault_unavailable
             if audit.data["faults"].get(body.source_id, "ok") == mode:
                 return audit.view(principal.reviewer)
             audit.data["faults"][body.source_id] = mode
             audit.log("source_fault", "Updated synthetic source availability.", source_id=body.source_id, mode=mode)
-            if old_unavailable == audit.unavailable:
+            if old_unavailable == audit.fault_unavailable:
                 return audit.view(principal.reviewer)
             audit.invalidate("Source availability changed.")
             selected = audit.data["proposal"]["candidate_ids"]
@@ -335,7 +357,7 @@ def create_app(home=None, *, live_enabled=False, record_live=False, recordings=R
             audit.data["repair"] = None
             if (audit.data["rehearsal"] or {}).get("passed"):
                 audit.data["rehearsal"] = None
-            changed_ids = set(old_unavailable) ^ set(audit.unavailable)
+            changed_ids = set(old_unavailable) ^ set(audit.fault_unavailable)
             affected_step = "run_checker" if changed_ids.intersection(audit.scope) else (
                 "rehearse" if changed_ids.intersection(selected) else "search_repairs"
             )

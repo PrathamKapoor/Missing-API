@@ -101,9 +101,18 @@ class Clarification(BaseModel):
     question: str
     asked_by: str
     addressed_to_role: Role
+    assumption_id: str | None = None
+    options: list[str] = []
     status: Literal["open", "answered"]
     answer: str | None
     at: datetime
+
+
+class RunView(BaseModel):
+    status: Literal["idle", "running", "paused", "finished", "failed"]
+    started_at: datetime | None = None
+    step: str | None = None
+    error: str | None = None
 
 
 class Checkpoint(BaseModel):
@@ -111,6 +120,7 @@ class Checkpoint(BaseModel):
     status: Literal["accepted", "retry", "failed"]
     input_digest: str
     attempt: int
+    status_code: int | None = None
     output_ref: str
     at: datetime
 
@@ -156,5 +166,6 @@ class AuditView(BaseModel):
     unavailable: list[str]
     clarifications: list[Clarification]
     checkpoints: list[Checkpoint]
+    run: RunView
     timeline: list[TimelineItem]
     next_action: NextAction
