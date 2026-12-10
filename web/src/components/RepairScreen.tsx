@@ -41,6 +41,18 @@ export function RepairScreen({ view, role, busy, onReveal, onRepairs, onRehearse
             <Status s="NOT_NEEDED" />
             <h3 style={{ margin: '8px 0' }}>Proposal withdrawn: an existing lookup settles the decision</h3>
             <p>{view.proposal.reason || r?.headline}</p>
+            <p style={{ marginTop: 8 }}>
+              <strong>This holds only while these approved assumptions hold:</strong>
+            </p>
+            <ul style={{ margin: '4px 0 0', paddingLeft: 18 }}>
+              {view.contract.assumptions.filter((a) => a.status === 'approved').map((a) => (
+                <li key={a.id}><span className="policy-id">{a.id}</span> {a.text}</li>
+              ))}
+            </ul>
+            {view.fixture_id.startsWith('airline') && <p className="fine" style={{ marginTop: 8 }}>
+              If the airline's view of partner bookings can lag behind the partner, the lookup alone no longer settles it.
+              The fixture airline-interline-lag shows that case.
+            </p>}
           </div>
         )}
 
