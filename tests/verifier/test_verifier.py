@@ -107,8 +107,19 @@ def test_forbidden_only(model, complete):
     model.candidates = [model.candidates[2]]
     model.catalog_complete = complete
     report = search_repairs(model)
-    assert report.verdict == "NO_PERMITTED_REPAIR"
-    assert complete or "for this catalog" in report.headline
+    assert report.base_verdict == "INFORMATION_GAP"
+    assert report.search.complete
+    if complete:
+        assert report.verdict == "NO_PERMITTED_REPAIR"
+        assert report.optimality == "verified"
+    else:
+        assert report.verdict == "UNKNOWN"
+        assert report.optimality == "unresolved"
+        item, = report.unknowns
+        assert item.reason == "incomplete_model"
+        assert item.scope == ["catalog"]
+        assert "reviewed candidates" in item.detail and "outside" in item.detail
+        assert item.clarification_request == "Can the data owner confirm whether the catalog is complete?"
     assert report.forbidden_would_suffice == [["cq_full_reservation"]]
 
 

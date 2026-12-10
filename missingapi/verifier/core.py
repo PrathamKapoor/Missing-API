@@ -102,14 +102,23 @@ def verify(model, scope=None, unavailable=()):
     check = cross_check(feasible, scope, not witnesses)
     if check.agrees is False:
         issue("solver_disagreement", scope, check.detail)
-    if any(u.reason != "inadmissible_world" for u in unknowns):
-        verdict, headline = "UNKNOWN", "The available evidence cannot settle this decision."
+    blockers = sum(item.reason != "inadmissible_world" for item in unknowns)
+    if blockers:
+        verdict = "UNKNOWN"
+        issues = "issue prevents" if blockers == 1 else "issues prevent"
+        headline = f"{blockers} {issues} the verifier from settling this decision."
     elif infeasible:
-        verdict, headline = "TASK_INFEASIBLE", "Some situations have no successful action."
+        verdict = "TASK_INFEASIBLE"
+        situations = "situation" if len(infeasible) == 1 else "situations"
+        headline = f"No action succeeds in {len(infeasible)} {situations}."
     elif witnesses:
-        verdict, headline = "INFORMATION_GAP", "The tools show identical results in situations that need different actions."
+        verdict = "INFORMATION_GAP"
+        size = len(witnesses[0].world_ids)
+        headline = f"The agent's tools return the same results in {size} situations that need different actions."
     else:
-        verdict, headline = "SUFFICIENT", "The available tools identify a successful action in every situation."
+        verdict = "SUFFICIENT"
+        situations = "situation" if count == 1 else "situations"
+        headline = f"The agent's tools identify a successful action in {count} reviewed {situations}."
     return Finding(model_digest=digest(model), fixture_id=model.fixture_id, revision=model.revision,
                    scope=scope, unavailable=unavailable, verdict=verdict, headline=headline,
                    unknowns=unknowns, infeasible=infeasible, classes=classes, witnesses=witnesses,

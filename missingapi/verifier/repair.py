@@ -111,8 +111,19 @@ def search_repairs(model, base_scope=None, unavailable=(), budget=None):
                 pareto = [s for s, point in zip(found, scores) if not any(
                     a <= point[0] and b <= point[1] and (a, b) != point for a, b in scores)]
         elif complete and not any(u.reason != "inadmissible_world" for u in unknowns):
-            verdict, optimality = "NO_PERMITTED_REPAIR", "verified"
-            headline = "No permitted repair settles the decision for this catalog."
+            if model.catalog_complete:
+                verdict, optimality = "NO_PERMITTED_REPAIR", "verified"
+                headline = "No permitted repair settles the decision for this catalog."
+            else:
+                verdict = "UNKNOWN"
+                headline = "The decision still needs a repair, and the catalog is incomplete."
+                unknowns.append(UnknownItem(
+                    scope=["catalog"],
+                    reason="incomplete_model",
+                    detail=("No permitted repair exists among the reviewed candidates, but the "
+                            "catalog is incomplete, so a repair outside it cannot be ruled out."),
+                    clarification_request="Can the data owner confirm whether the catalog is complete?",
+                ))
         else:
             verdict, headline = "UNKNOWN", "The search could not establish a permitted repair."
         if not complete and not disagreement:
