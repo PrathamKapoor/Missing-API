@@ -1,3 +1,4 @@
+import re
 from decimal import Decimal
 from heapq import heappop, heappush
 from itertools import combinations
@@ -19,6 +20,12 @@ def rejection(candidate, base, unavailable):
     if candidate.derivable_from_existing and set(candidate.derivable_from_existing) <= set(base):
         return "derivable_from_existing", "Existing tools provide the inputs."
     return None, ""
+
+
+def refused_by_partner(model):
+    """Candidates whose derivation relies on an assumption the partner rejected; they will not start answering."""
+    rejected = {a.id for a in model.contract.assumptions if a.status == "rejected"}
+    return {c.id for c in model.candidates if rejected & set(re.findall(r"\bAS-\d+\b", c.derivation))}
 
 
 def ordered_subsets(ids, costs):
@@ -43,6 +50,8 @@ def search_repairs(model, base_scope=None, unavailable=(), budget=None):
     costs = {q: Decimal(str(c.cost.scalar)) if c.cost.scalar is not None else Decimal("Infinity")
              for q, c in catalog.items()}
     eligible, restricted, eligibility = [], [], []
+    offline = []
+    refused = refused_by_partner(model)
     truncated = False
     for q in sorted(catalog, key=lambda q: (costs[q], q)):
         code, reason = rejection(catalog[q], base.scope, unavailable)
@@ -50,6 +59,10 @@ def search_repairs(model, base_scope=None, unavailable=(), budget=None):
             code, reason, truncated = "over_budget", "Candidate limit reached.", True
         if code is None:
             eligible.append(q)
+        elif code == "source_unavailable" and q not in refused:
+            candidate = catalog[q].model_copy(update={"source_available": True})
+            if rejection(candidate, base.scope, ())[0] is None:
+                offline.append(q)
         elif code in {"forbidden", "encodes_answer"} and catalog[q].source_available:
             restricted.append(q)
         eligibility.append(CandidateEligibility(candidate_id=q, eligible=code is None,
@@ -71,9 +84,9 @@ def search_repairs(model, base_scope=None, unavailable=(), budget=None):
         uncertain_cost = Decimal("Infinity")
         disagreement = False
 
-        def evaluate(ids):
+        def evaluate(ids, restored=()):
             nonlocal disagreement
-            finding = verify(model, set(base.scope).union(ids), unavailable)
+            finding = verify(model, set(base.scope).union(ids), unavailable.difference(restored))
             if finding.verdict == "UNKNOWN":
                 for item in finding.unknowns:
                     if item not in unknowns:
@@ -111,7 +124,35 @@ def search_repairs(model, base_scope=None, unavailable=(), budget=None):
                 pareto = [s for s, point in zip(found, scores) if not any(
                     a <= point[0] and b <= point[1] and (a, b) != point for a, b in scores)]
         elif complete and not any(u.reason != "inadmissible_world" for u in unknowns):
-            if model.catalog_complete:
+            # Additional eligible observations can only refine feasible classes.
+            # Check offline combinations smallest first to name a sufficient set.
+            dependency = None
+            checks = 0
+            for size in range(1, len(offline) + 1):
+                for restored in combinations(sorted(offline), size):
+                    if checks >= budget.max_subsets or perf_counter() - start >= budget.max_seconds:
+                        unknowns.append(UnknownItem(scope=offline, reason="budget_exhausted",
+                                                    detail="Unavailable-source checks reached a search limit."))
+                        break
+                    checks += 1
+                    finding = evaluate([*eligible, *restored], restored)
+                    if finding.verdict != "UNKNOWN" and not finding.witnesses:
+                        dependency = restored
+                        break
+                    if disagreement:
+                        break
+                if dependency or disagreement or any(u.reason == "budget_exhausted" for u in unknowns):
+                    break
+            if dependency:
+                names = ", ".join(dependency)
+                verdict = "UNKNOWN"
+                headline = "The repair depends on a source that is not answering."
+                unknowns.append(UnknownItem(scope=list(dependency), reason="unavailable_evidence",
+                                            detail=f"The repair requires unavailable evidence from {names}.",
+                                            clarification_request=f"When will the source for {names} answer?"))
+            elif any(u.reason != "inadmissible_world" for u in unknowns):
+                verdict, headline = "UNKNOWN", "The search could not establish a permitted repair."
+            elif model.catalog_complete:
                 verdict, optimality = "NO_PERMITTED_REPAIR", "verified"
                 headline = "No permitted repair settles the decision for this catalog."
             else:

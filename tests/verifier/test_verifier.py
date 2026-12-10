@@ -168,3 +168,31 @@ def check_bundle(model, tmp_path):
     path.write_text("{}")
     assert main(["check", str(path)]) == 2
 
+
+
+def test_unavailable_repair(model):
+    query = "cq_backup_confirmed"
+    report = search_repairs(model, unavailable=[query])
+    assert report.verdict == "UNKNOWN" and report.optimality == "unresolved"
+    assert "source that is not answering" in report.headline
+    item, = report.unknowns
+    assert item.reason == "unavailable_evidence" and item.scope == [query]
+    assert query in item.detail and "when" in item.clarification_request.lower()
+
+
+@pytest.mark.parametrize("index", [0, 2])
+def test_unavailable_ineffective_or_forbidden_candidate(model, index):
+    candidate = model.candidates[index]
+    model.candidates = [candidate]
+    report = search_repairs(model, unavailable=[candidate.id])
+    assert report.verdict == "NO_PERMITTED_REPAIR" and report.optimality == "verified"
+
+
+def test_unavailable_candidate_refused_by_partner(model):
+    # A rejected status mapping is final: the search may not wait for that source.
+    model.contract.assumptions = [a.model_copy(update={"status": "rejected"}) if a.id == "AS-4" else a
+                                  for a in model.contract.assumptions]
+    query = "cq_backup_confirmed"
+    assert "AS-4" in next(c for c in model.candidates if c.id == query).derivation
+    report = search_repairs(model, unavailable=[query])
+    assert report.verdict == "NO_PERMITTED_REPAIR" and report.optimality == "verified"
