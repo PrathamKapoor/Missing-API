@@ -1,4 +1,4 @@
-"""Load frozen fixture bundles from the repository's fixtures directory."""
+"""Load frozen fixture bundles from the repository's fixtures directory (including subfolders)."""
 from __future__ import annotations
 
 import json
@@ -9,8 +9,12 @@ from .contract import FrozenModel
 FIXTURE_DIR = Path(__file__).resolve().parent.parent / "fixtures"
 
 
+def _index() -> dict[str, Path]:
+    return {p.stem.replace("_", "-"): p for p in sorted(FIXTURE_DIR.rglob("*.json"))}
+
+
 def list_fixtures() -> list[str]:
-    return sorted(p.stem.replace("_", "-") for p in FIXTURE_DIR.glob("*.json"))
+    return sorted(_index())
 
 
 def load_path(path: str | Path) -> FrozenModel:
@@ -18,4 +22,7 @@ def load_path(path: str | Path) -> FrozenModel:
 
 
 def load(fixture_id: str) -> FrozenModel:
-    return load_path(FIXTURE_DIR / f"{fixture_id.replace('-', '_')}.json")
+    path = _index().get(fixture_id.replace("_", "-"))
+    if path is None:
+        raise KeyError(f"unknown fixture {fixture_id!r}")
+    return load_path(path)
