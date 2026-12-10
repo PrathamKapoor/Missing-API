@@ -18,8 +18,10 @@ export function InvestigationScreen({ view, role, busy, onInvestigate, onAnswer,
     ...view.candidates.filter((c) => c.provider !== view.inventory[0]?.provider).map((c) => ({ id: c.id, label: c.label })),
     ...view.inventory.filter((o) => o.in_inventory).map((o) => ({ id: o.id, label: o.label })),
   ];
-  const [faultSource, setFaultSource] = useState<string>(faultSources[0]?.id ?? '');
   const anyDown = Object.entries(view.faults ?? {}).filter(([, v]) => v === 'timeout');
+  // Start on a source that is down, so Restore acts on it after the screen remounts.
+  const [faultSource, setFaultSource] = useState<string>(anyDown[0]?.[0] ?? faultSources[0]?.id ?? '');
+  const selectedDown = anyDown.some(([k]) => k === faultSource);
 
   return (
     <div>
@@ -105,7 +107,7 @@ export function InvestigationScreen({ view, role, busy, onInvestigate, onAnswer,
             <button className="btn secondary small" disabled={busy || role !== 'qa' || !faultSource} onClick={() => onFault(faultSource, 'timeout')}>
               Simulate a timeout
             </button>
-            <button className="btn secondary small" disabled={busy || role !== 'qa' || !faultSource} onClick={() => onFault(faultSource, 'recover')}>
+            <button className="btn secondary small" disabled={busy || role !== 'qa' || !selectedDown} onClick={() => onFault(faultSource, 'recover')}>
               Restore the source
             </button>
           </div>

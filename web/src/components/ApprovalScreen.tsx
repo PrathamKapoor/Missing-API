@@ -1,8 +1,9 @@
-import type { AuditView, Role } from '../api';
+import type { AuditView, EvidenceWorld, Role } from '../api';
 import { ROLE_LABEL, ROLE_PRINCIPAL, Status, shortDigest, when } from '../ui';
 
 interface Props {
   view: AuditView;
+  worlds?: EvidenceWorld[] | null;
   role: Role;
   busy: boolean;
   onApprove: (decision: 'approve' | 'deny') => void;
@@ -12,7 +13,7 @@ interface Props {
 
 const APPROVER_ROLES: Role[] = ['service_owner', 'partner_steward'];
 
-export function ApprovalScreen({ view, role, busy, onApprove, onRelease, onRehearse }: Props) {
+export function ApprovalScreen({ view, worlds, role, busy, onApprove, onRelease, onRehearse }: Props) {
   const reh = view.rehearsal;
   const current = view.approvals.filter((a) => a.valid && a.bundle_digest === view.bundle_digest);
   const stale = view.approvals.filter((a) => !a.valid || a.bundle_digest !== view.bundle_digest);
@@ -71,19 +72,27 @@ export function ApprovalScreen({ view, role, busy, onApprove, onRelease, onRehea
             {reh.trace && reh.trace.length > 0 && (
               <div className="table-wrap panel" style={{ padding: 0 }}>
                 <table className="data">
-                  <thead><tr><th>Situation</th><th>Passenger</th><th>Partner record</th><th>Query answer</th><th>Model expects</th><th>Result</th></tr></thead>
-                  <tbody>
-                    {reh.trace.map((t, i) => (
-                      <tr key={i}>
-                        <td>{t.label ?? t.world_id}</td>
-                        <td>{t.passenger_ref ?? '—'}</td>
-                        <td>{String(t.partner_status ?? '—')}</td>
-                        <td><strong>{String(t.predicate_output ?? '—')}</strong></td>
-                        <td>{String(t.expected ?? '—')}</td>
-                        <td>{t.ok === undefined ? '—' : <Status s={t.ok ? 'ok' : 'fail'} />}{t.note && <span className="fine"> {t.note}</span>}</td>
-                      </tr>
-                    ))}
-                  </tbody>
+                  {(() => {
+                    const order = [...new Set(reh.trace.map((t) => t.world_id))];
+                    const label = (id?: string) => worlds?.find((w) => w.id === id)?.label ?? `Situation ${order.indexOf(id) + 1}`;
+                    const person = (ref?: string) => ref ? ref.charAt(0).toUpperCase() + ref.slice(1) : '—';
+                    const hasPartner = reh.trace.some((t) => t.partner_status != null);
+                    return <>
+                      <thead><tr><th>Situation</th><th>Passenger</th>{hasPartner && <th>Partner record</th>}<th>Query answer</th><th>Model expects</th><th>Result</th></tr></thead>
+                      <tbody>
+                        {reh.trace.map((t, i) => (
+                          <tr key={i}>
+                            <td>{t.label ?? label(t.world_id)}</td>
+                            <td>{person(t.passenger_ref)}</td>
+                            {hasPartner && <td>{String(t.partner_status ?? '—')}</td>}
+                            <td><strong>{String(t.predicate_output ?? '—')}</strong></td>
+                            <td>{String(t.expected ?? '—')}</td>
+                            <td>{t.ok === undefined ? '—' : <Status s={t.ok ? 'ok' : 'fail'} />}{t.note && <span className="fine"> {t.note}</span>}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </>;
+                  })()}
                 </table>
               </div>
             )}

@@ -307,7 +307,7 @@ export default function App() {
             {stage === 'investigation' && <InvestigationScreen view={view} role={role} busy={busy} onInvestigate={handlers.investigate} onAnswer={handlers.answer} onFault={handlers.fault} />}
             {stage === 'finding' && <FindingScreen view={view} worlds={worlds} evidenceError={evidenceError} busy={busy} onVerify={handlers.verify} />}
             {stage === 'repairs' && <RepairScreen view={view} role={role} busy={busy} onReveal={handlers.reveal} onRepairs={handlers.repairs} onRehearse={handlers.rehearse} />}
-            {stage === 'approval' && <ApprovalScreen view={view} role={role} busy={busy} onApprove={handlers.approve} onRelease={handlers.release} onRehearse={handlers.rehearse} />}
+            {stage === 'approval' && <ApprovalScreen view={view} worlds={worlds} role={role} busy={busy} onApprove={handlers.approve} onRelease={handlers.release} onRehearse={handlers.rehearse} />}
             {stage === 'report' && <ReportScreen session={session} view={view} report={report} reportError={reportError} onLoad={handlers.loadReport} busy={busy} />}
             {health && (
               <footer className="fine" style={{ marginTop: 48, borderTop: '1px solid var(--rule)', paddingTop: 12 }}>

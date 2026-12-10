@@ -42,7 +42,7 @@ export function WorldStrips({ view, finding, worlds, evidenceError }: Props) {
                 <h3 id={`bay-${gi}`}>{cls.status === 'gap' ? `${n ? `${n} situations` : 'Situations'} the agent cannot tell apart` : `${n ? `${n} situations` : 'Situations'} the agent can handle`}</h3>
                 <Status s={cls.status} />
               </div>
-              <p>Which situations these are, and which actions work in each, is restricted evidence. The agent's tools return:</p>
+              <p><span className="muted">Visible to reviewers only:</span> which situations these are and which actions work in each. The agent's tools return:</p>
               <div className="strip" style={{ gridTemplateColumns: '1fr', marginTop: 8 }}>
                 <div className="same">
                   {scope.map((q) => (
