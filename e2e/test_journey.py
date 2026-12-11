@@ -42,7 +42,7 @@ def test_full_journey(browser: Browser, viewport_name: str, width: int, height: 
     context = browser.new_context(viewport={"width": width, "height": height})
     page = context.new_page()
     try:
-        page.goto(BASE_URL, wait_until="networkidle")
+        page.goto(f"{BASE_URL}/workbench", wait_until="networkidle")
 
         h1 = page.locator("h1")
         expect(h1).to_contain_text("Who should get it?")

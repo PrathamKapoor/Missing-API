@@ -214,7 +214,7 @@ export default function App() {
     <>
       <a className="skip-link" href="#main">Skip to the investigation</a>
       <header className="topbar">
-        <span className="brand">The Missing API<small>evidence workbench</small></span>
+        <a className="brand" href="/" title="Back to the overview">The Missing API<small>evidence workbench</small></a>
         {view && <span className="fine" style={{ color: '#c9d4df' }}>{view.title}</span>}
         <span className="spacer" />
         {view && (

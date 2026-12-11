@@ -22,7 +22,7 @@ def test_keyboard_skip_link_and_focus_outlines(browser: Browser) -> None:
     context = browser.new_context(viewport={"width": 1366, "height": 900})
     page = context.new_page()
     try:
-        page.goto(BASE_URL, wait_until="networkidle")
+        page.goto(f"{BASE_URL}/workbench", wait_until="networkidle")
 
         # First Tab reaches the skip link
         page.keyboard.press("Tab")
@@ -67,7 +67,7 @@ def test_reduced_motion_finding_strips(browser: Browser) -> None:
     )
     page = context.new_page()
     try:
-        page.goto(BASE_URL, wait_until="networkidle")
+        page.goto(f"{BASE_URL}/workbench", wait_until="networkidle")
         page.get_by_label("Acting as role").select_option("service_owner")
         page.get_by_role("navigation", name="Audit steps").get_by_role(
             "button", name=re.compile("What the agent can see")
@@ -101,7 +101,7 @@ def test_narrow_width_320px_no_horizontal_overflow(browser: Browser) -> None:
     context = browser.new_context(viewport={"width": 320, "height": 844})
     page = context.new_page()
     try:
-        page.goto(BASE_URL, wait_until="networkidle")
+        page.goto(f"{BASE_URL}/workbench", wait_until="networkidle")
         nav = page.get_by_role("navigation", name="Audit steps")
         buttons = nav.get_by_role("button")
         count = buttons.count()
@@ -124,7 +124,7 @@ def test_contrast_and_status_chips(browser: Browser) -> None:
     context = browser.new_context(viewport={"width": 1366, "height": 900})
     page = context.new_page()
     try:
-        page.goto(BASE_URL, wait_until="networkidle")
+        page.goto(f"{BASE_URL}/workbench", wait_until="networkidle")
 
         # Contrast check for body text and .fine text vs effective background
         ratios = page.evaluate(
