@@ -4,7 +4,8 @@ import { CopyCommand } from "./CopyCommand";
 import { WorkbenchBlock } from "./Hero";
 import { ArrowUpRightIcon, DocIcon, LockIcon, MarkIcon, TerminalIcon, WorkbenchIcon } from "./Icons";
 import { IsoFigure } from "./IsoFigure";
-import { ctaOffsets, ctaRows, Keyboard, valuesRows } from "./Keyboard";
+import { Keyboard, valuesRows } from "./Keyboard";
+import { ShaderField } from "./ShaderField";
 import { Ribbons } from "./Ribbons";
 
 const edge = (from: string, to: string) => EDGES.find((e) => e.from === from && e.to === to)!.sentence;
@@ -202,136 +203,104 @@ export function Replay() {
   );
 }
 
-/* 8 — withdrawal: what the workbench does, and the withdrawn proposal */
+/* evidence and repairs: the same facts in both situations, one lookup that tells them apart, and what each repair does */
+const NAME: Record<string, string> = Object.fromEntries(CASE.passengers.map((p) => [p.id, p.name.split(" ")[0]]));
+function factValue(v: unknown): string {
+  if (v && typeof v === "object") return Object.entries(v as Record<string, string>).map(([k, x]) => `${NAME[k] ?? k} ${x}`).join(" · ");
+  const t = String(v);
+  return t === "ines_first" ? "Ines first" : t === "tomas_first" ? "Tomas first" : t;
+}
+
 export function Withdrawal() {
-  const items = [
-    "Tries existing lookups first.",
-    "Asks an owner.",
-    "Records every rejection.",
-    "Rehearses timeouts.",
-    "Voids stale approvals.",
-    "Keeps Unknown as Unknown.",
-    "Replays offline.",
-    "Names the mode that ran.",
-  ];
+  const [s1, s2] = CASE.situations;
   return (
-    <section id="withdrawal" className="ma-section">
-      <div className="ma-else">
-        <div className="ma-else__text">
-          <p className="ma-else__list">
-            <span>What else does it do?</span>
-            <br />
-            <span>It withdraws its own proposal.</span> {items.join(" ")} <a href="#case">See the last-seat case.</a>
-          </p>
-          <div className="ma-else__badge">
-            <span className="ma-badge">
-              <MarkIcon width={16} height={16} />
-              Release or withdraw
-            </span>
-          </div>
-          <p className="ma-else__desc">
-            When an existing lookup already settles the decision, the proposal is withdrawn.{" "}
-            <a href={readme("the-product-loop")}>Learn more</a>
-          </p>
+    <section id="withdrawal" className="ma-evidence">
+      <div className="ma-evidence__inner">
+        <div className="ma-evidence__head">
+          <span className="ma-kicker">Evidence and repairs</span>
+          <h2>Four lookups say the same thing. One existing lookup does not.</h2>
         </div>
-        <div className="ma-else__visual">
-          <div className="ma-notes">
-            <Ribbons
-              className="ma-notes__ribbon"
-              tone="red"
-              blur={5}
-              band={70}
-              angle={40}
-              mask="radial-gradient(46% 46% at 50% 50%, #000 45%, transparent 100%)"
-            />
-            <div className="ma-notes__win" aria-hidden="true">
-              <div style={{ color: "rgba(255,255,255,.5)" }}>▷ ⧉ +&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Rehearse and approve</div>
-              <p className="ma-notes__title">Do not act on the earlier release</p>
-              The <u>interline booking lookup</u> already tells the situations apart, so the proposed partner query is
-              withdrawn.
-              <p className="ma-notes__subtitle">Approvals that no longer count</p>
-              <div className="ma-notes__task" data-done="true">Interline lookup added to the inventory</div>
-              <div className="ma-notes__task" data-done="true">Checker: enough information</div>
-              <div className="ma-notes__task" data-done="true">Earlier release marked superseded</div>
-              <div className="ma-notes__task">Service owner approval</div>
-              <div className="ma-notes__task">Partner data steward approval</div>
-              <div className="ma-notes__task">Holds while {CASE.as5.id} is true</div>
+
+        <div className="ma-evlist" role="table" aria-label="What the agent can look up in each situation">
+          <div className="ma-evlist__row ma-evlist__row--head" role="row">
+            <span role="columnheader">Lookup</span>
+            <span role="columnheader">Situation 1</span>
+            <span role="columnheader">Situation 2</span>
+          </div>
+          {CASE.visible.map((v) => (
+            <div className="ma-evlist__row" role="row" key={v.id}>
+              <span role="rowheader">{v.label}</span>
+              <span role="cell">{factValue(v.value)}</span>
+              <span role="cell">{factValue(v.value)}</span>
             </div>
+          ))}
+          <div className="ma-evlist__row ma-evlist__row--changes" role="row">
+            <span role="rowheader">
+              {CASE.interline_lookup.label}
+              <small>Already licensed, not yet in the agent's tools</small>
+            </span>
+            <span role="cell">{factValue(s1.interline_lookup)}</span>
+            <span role="cell">{factValue(s2.interline_lookup)}</span>
           </div>
         </div>
+
+        <ol className="ma-replist" aria-label="What each repair does to the verdict">
+          <li>
+            <span>The agent's tools alone</span>
+            <b>Information gap</b>
+          </li>
+          <li>
+            <span>Cheapest new partner query: a confirmed Coastline seat before 18:00, cost {CASE.repair.min_cost}</span>
+            <b>Enough information</b>
+          </li>
+          <li>
+            <span>The existing interline lookup, added to the agent's tools</span>
+            <b>Enough information. The partner query is withdrawn.</b>
+          </li>
+        </ol>
+        <p className="ma-evidence__note">
+          The withdrawal holds only while {CASE.as5.id} is true: {CASE.as5.text}{" "}
+          <a href={readme("the-product-loop")}>How the loop works</a>
+        </p>
       </div>
     </section>
   );
 }
 
-/* 9 — the last-seat case */
-const SEEN = [
-  ...CASE.visible.map((v) => ({
-    id: v.id,
-    t: v.label,
-    big:
-      typeof v.value === "object"
-        ? (() => {
-            const vals = Object.values(v.value as Record<string, string>);
-            return vals.every((x) => x === vals[0]) ? `${vals[0]} ×${vals.length}` : vals.join(" · ");
-          })()
-        : String(v.value).replace("_", " "),
-  })),
-  { id: "backup", t: "Hidden from the agent: who holds the Coastline seat", big: "Ines ⇄ Tomas" },
-  { id: CASE.interline_lookup.id, t: CASE.interline_lookup.label, big: `${CASE.interline_lookup.freshness_seconds} s` },
-  { id: CASE.as5.id, t: "The withdrawal holds only while this is true", big: CASE.as5.id },
-];
-
+/* the last-seat case: the first product example after the hero. The answer flips with one fact the agent cannot see. */
 export function LastSeatCase() {
+  const nameOf = (id: string) => CASE.passengers.find((p) => p.id === id)?.name ?? id;
   return (
-    <section id="case" className="ma-community" tabIndex={-1}>
-      <Ribbons
-        className="ma-community__bg"
-        tone="red"
-        blur={9}
-        band={110}
-        angle={-38}
-        mask="radial-gradient(50% 40% at 55% 45%, #000 25%, transparent 100%)"
-      />
-      <div className="ma-heading ma-heading--center" style={{ position: "relative", maxWidth: 486, margin: "0 auto" }}>
-        <h2>One seat, two passengers.</h2>
-        <p>Only one already holds a confirmed Coastline seat. The agent has no lookup that shows which.</p>
-      </div>
-      <div className="ma-community__cards">
-        {CASE.situations.map((s) => (
-          <a key={s.id} href={WORKBENCH} className="ma-cc">
-            <div className="ma-cc__top">
-              <MarkIcon width={24} height={24} />
-              {s.backup_holder === "ines" ? "Ines Moreau" : "Tomas Reyes"} holds it
-              <span className="ma-cc__stat">{s.correct_action}</span>
-            </div>
-            <p>
-              {s.label}.
-            </p>
-            <span className="ma-cc__cta">{s.correct_action_label} →</span>
-          </a>
-        ))}
-      </div>
-      <div className="ma-videos">
-        <div className="ma-videos__track">
-          {[...SEEN, ...SEEN].map((v, i) => (
-            <div key={`${v.id}-${i}`} className="ma-video" aria-hidden={i >= SEEN.length || undefined}>
-              <div className="ma-video__thumb ma-video__thumb--value">
-                <span className="ma-mono">{v.id}</span>
-                <b>{v.big}</b>
-              </div>
-              <div className="ma-video__title">{v.t}</div>
-            </div>
-          ))}
+    <section id="case" className="ma-case" tabIndex={-1}>
+      <ShaderField kind="grainient" className="ma-case__field" />
+      <div className="ma-case__inner">
+        <div className="ma-case__head">
+          <span className="ma-kicker">The last-seat case</span>
+          <h2>One seat, two passengers.</h2>
+          <p>Only one already holds a confirmed Coastline seat. The agent has no lookup that shows which.</p>
         </div>
+        <div className="ma-flip" role="table" aria-label="Who should get the seat in each situation">
+          <div className="ma-flip__row ma-flip__row--head" role="row">
+            <span role="columnheader">Situation</span>
+            <span role="columnheader">Holds a confirmed Coastline seat</span>
+            <span role="columnheader">Give the last NV 417 seat to</span>
+          </div>
+          {CASE.situations.map((s, i) => {
+            const other = CASE.passengers.find((p) => p.id !== s.backup_holder)!;
+            return (
+              <div className="ma-flip__row" role="row" key={s.id}>
+                <span role="cell" className="ma-flip__n">{i + 1}</span>
+                <span role="cell" className="ma-flip__fact">{nameOf(s.backup_holder)}</span>
+                <span role="cell" className="ma-flip__seat">{other.name}</span>
+              </div>
+            );
+          })}
+        </div>
+        <p className="ma-case__foot">
+          To the agent, both situations look the same. A synthetic case: airline, partner, people and policy are fictional.
+        </p>
+        <a href={WORKBENCH} className="ma-case__link">Follow this investigation in the workbench →</a>
       </div>
-      <p className="ma-community__yt">A synthetic case: airline, partner, people and policy are fictional.</p>
-      <a href={WORKBENCH} className="ma-community__ytlink">
-        <span className="ma-community__ytmark" aria-hidden="true">
-          <MarkIcon width={16} height={16} />
-        </span>
-        Follow this investigation in the workbench →
-      </a>
     </section>
   );
 }
@@ -407,16 +376,17 @@ export function Architecture() {
 export function Cta() {
   return (
     <section className="ma-cta">
-      <div className="ma-cta__kbd">
-        <Keyboard rows={ctaRows} offsets={ctaOffsets} />
-      </div>
       <div className="ma-cta__body">
         <div className="ma-heading ma-heading--center">
-          <h2>Could the agent have known?</h2>
-          <p>Open the workbench and run the last-seat case.</p>
+          <h2>Run the last-seat case yourself.</h2>
+          <p>Follow the investigation from the decision to the repair, in a recorded run.</p>
         </div>
-        <div className="ma-hero__cta ma-cta__actions">
-          <WorkbenchBlock />
+        <div className="ma-cta__lead">
+          <ShaderField kind="threads" className="ma-cta__threads ma-cta__threads--left" angle={0} />
+          <ShaderField kind="threads" className="ma-cta__threads ma-cta__threads--right" angle={180} />
+          <div className="ma-hero__cta ma-cta__actions">
+            <WorkbenchBlock />
+          </div>
         </div>
       </div>
     </section>

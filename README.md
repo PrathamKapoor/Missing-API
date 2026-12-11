@@ -217,6 +217,6 @@ skip, and 11 matching independent fixtures. The 12 research controls and 26 cand
   a source that is not answering is reported as Unknown.
 - **Live mode.** Live mode depends on Gemini's availability and an API key; the recorded run does not.
 
-Third-party code and fonts: React Bits `AnimatedContent` (MIT + Commons Clause, see
+Third-party code and fonts: React Bits `AnimatedContent`, `Grainient` and `Threads` (MIT + Commons Clause, see
 `web/src/vendor/reactbits/LICENSE.md`), GSAP (Standard "no charge" license), and Inter, Geist Mono, JetBrains Mono,
 and Archivo (SIL Open Font License) via Fontsource.

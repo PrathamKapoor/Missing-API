@@ -28,6 +28,7 @@ export default function Landing() {
       <SiteNav />
       <main id="main">
         <Hero />
+        <LastSeatCase />
         <FeatureShowcase />
         <Values />
         <ComponentsCarousel />
@@ -35,7 +36,6 @@ export default function Landing() {
         <Verdicts />
         <Replay />
         <Withdrawal />
-        <LastSeatCase />
         <Architecture />
         <Cta />
       </main>
