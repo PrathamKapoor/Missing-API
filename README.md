@@ -54,23 +54,23 @@ stands.
 <div align="center">
 
 ### 1. Two decisions the agent cannot tell apart
-*Every strip shows the same tool results; only the highlighted, reviewer-only backup differs, and with it the action that works.*
+*The agent's tools return the same four results in every situation; only the backup booking hidden from the agent differs, and with it the action that works.*
 
-<img src="docs/assets/conflicting-decisions.webp" alt="The 'What the agent can see' screen. An information-gap banner says the agent's tools return the same results in 2 situations that need different actions, and Z3 agrees. Four situation strips list identical tool results, a highlighted column with each passenger's Coastline backup, and the action that works." width="90%" />
+<img src="docs/assets/conflicting-decisions.webp" alt="The 'What the agent could see' screen. An information-gap banner says the agent's tools return the same results in 2 situations that need different actions. A table lists the four tool results, identical in all four situations, then one row per situation with each passenger's Coastline backup, hidden from the agent, and the action that works. The first two rows are marked as the smallest example." width="90%" />
 
 <br /><br />
 
 ### 2. Repairs compared
-*The airline's existing tools come first; then every candidate partner query is listed with its cost, the fields it shares and why it was kept or rejected.*
+*The airline's existing tools come first, then the already licensed interline lookup, then every candidate partner query with its cost and verified effect.*
 
-<img src="docs/assets/repair-comparison.webp" alt="The 'Repairs compared' screen. Option 1, the airline's existing tools, still has an information gap and offers to add the licensed interline lookup. Option 2 finds the cheapest sufficient partner query at cost 3. A table lists four candidates: two permitted, one refused by the data owner and one rejected because it returns the decision itself." width="90%" />
+<img src="docs/assets/repair-comparison.webp" alt="The 'Repairs' screen. A banner says a repair was found. A table lists the airline's current tools with an information gap, the already licensed interline lookup with a button to add it to the agent's inventory, the cheapest partner query at 3 units that turns the information gap into enough information, a 1-unit query that is not enough on its own, one query not allowed by the data owner and one rejected because it returns the decision itself." width="90%" />
 
 <br /><br />
 
 ### 3. A withdrawn proposal and a superseded release
 *Once the existing interline lookup settles the decision, the earlier release must not be acted on and both approvals stop counting.*
 
-<img src="docs/assets/withdrawn-release.webp" alt="The 'Rehearse and approve' screen after withdrawal: a red 'Do not act on the earlier release' notice for the superseded change request, a note that the interline lookup already tells the situations apart, and a list of approvals that no longer count." width="90%" />
+<img src="docs/assets/withdrawn-release.webp" alt="The 'Rehearse and approve' screen after withdrawal: a 'Do not act on the earlier release' notice for the superseded change request, a note that the interline lookup already tells the situations apart and there is nothing to approve, and a list of the two approvals that no longer count." width="90%" />
 
 </div>
 
