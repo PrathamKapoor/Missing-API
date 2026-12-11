@@ -371,7 +371,7 @@ type FLink = [string, string, boolean?];
 const FOOTER: { h: string; links: FLink[] }[] = [
   {
     h: "Product loop",
-    links: [["Frame the decision", "#loop"], ["Investigate", "#loop"], ["Find the gap", "#loop"], ["Z3 check", "#principles"], ["Compare repairs", "#loop"], ["Rehearse and approve", "#loop"], ["Withdraw", "#withdrawal"], ["Replay", "#replay"]],
+    links: [["How it works", "#how"], ["Frame the decision", "#loop"], ["Investigate", "#loop"], ["Find the gap", "#loop"], ["Z3 check", "#principles"], ["Compare repairs", "#loop"], ["Rehearse and approve", "#loop"], ["Withdraw", "#withdrawal"], ["Replay", "#replay"]],
   },
   { h: "Components", links: NODES.map((n) => [n.label, "#components"] as FLink) },
   {
@@ -388,7 +388,7 @@ const FOOTER: { h: string; links: FLink[] }[] = [
   },
   {
     h: "Project",
-    links: [["README", README, true], ["Quickstart", readme("quickstart"), true], ["Reproduce the results", readme("reproduce-the-results"), true], ["Where it stops", readme("what-the-result-means-and-where-it-stops"), true], ["Layout", readme("layout"), true], ["Third-party notices", readme("third-party-notices"), true]],
+    links: [["FAQ", "#faq"], ["Interactive walkthrough", JUDGE], ["Example", "#example"], ["Use cases", "#uses"], ["README", README, true], ["Quickstart", readme("quickstart"), true], ["Reproduce the results", readme("reproduce-the-results"), true], ["Where it stops", readme("what-the-result-means-and-where-it-stops"), true], ["Layout", readme("layout"), true], ["Third-party notices", readme("third-party-notices"), true]],
   },
 ];
 

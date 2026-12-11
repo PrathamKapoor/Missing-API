@@ -136,3 +136,16 @@
   .ma-faq__icon::before, .ma-faq__icon::after { transition: none; }
 }
 
+/* nav: six destinations plus the walkthrough; labels never wrap */
+.ma-nav__link { white-space: nowrap; }
+@media (max-width: 1240px) and (min-width: 961px) {
+  .ma-nav__links { margin-left: 24px; gap: 0; }
+  .ma-nav__right { gap: 12px; }
+}
+@media (max-width: 1099px) and (min-width: 961px) {
+  .ma-nav__right a[href^="https://github.com"] { display: none; }
+}
+@media (max-width: 1060px) and (min-width: 961px) {
+  .ma-nav__links a[href="#replay"] { display: none; }
+}
+.ma-nav__right { padding-left: 16px; }

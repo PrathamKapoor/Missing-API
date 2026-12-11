@@ -3,17 +3,14 @@ import { Logo } from "../brand/Logo";
 import { WorkbenchIcon } from "./Icons";
 import { JUDGE, REPO, WORKBENCH } from "./content";
 
-// Nine in-page destinations, in page order.
+// In-page destinations, in page order. The rest of the page is reachable from the footer.
 export const navLinks = [
-  { label: "Loop", href: "#loop" },
-  { label: "Proof", href: "#principles" },
-  { label: "Modules", href: "#components" },
-  { label: "Modes", href: "#modes" },
-  { label: "Results", href: "#verdicts" },
+  { label: "Example", href: "#example" },
+  { label: "Use cases", href: "#uses" },
+  { label: "How it works", href: "#how" },
+  { label: "Airline case", href: "#case" },
   { label: "Replay", href: "#replay" },
-  { label: "Withdraw", href: "#withdrawal" },
-  { label: "Case", href: "#case" },
-  { label: "Diagram", href: "#architecture" },
+  { label: "FAQ", href: "#faq" },
 ];
 
 export function SiteNav() {
@@ -30,6 +27,9 @@ export function SiteNav() {
           ))}
         </div>
         <div className="ma-nav__right">
+          <a href={JUDGE} className="ma-nav__link">
+            Walkthrough
+          </a>
           <a href={REPO} className="ma-nav__link">
             GitHub
           </a>
@@ -53,7 +53,7 @@ export function SiteNav() {
       </nav>
       <div id="ma-mobile-menu" className="ma-nav__sheet" data-open={open}>
         {/* The hero's workbench button is hidden on phones, so the menu carries it. */}
-        {[...navLinks, { label: "GitHub", href: REPO }, { label: "Judge walkthrough", href: JUDGE }, { label: "Open the workbench", href: WORKBENCH }].map((l) => (
+        {[...navLinks, { label: "GitHub", href: REPO }, { label: "Interactive walkthrough", href: JUDGE }, { label: "Open the workbench", href: WORKBENCH }].map((l) => (
           <a key={l.label} href={l.href} className="ma-nav__link" onClick={() => setOpen(false)}>
             {l.label}
           </a>
