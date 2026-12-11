@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { MarkIcon, WorkbenchIcon } from "./Icons";
+import { Logo } from "../brand/Logo";
+import { WorkbenchIcon } from "./Icons";
 import { REPO, WORKBENCH } from "./content";
 
 // Nine in-page destinations, in page order.
@@ -20,10 +21,7 @@ export function SiteNav() {
   return (
     <header className="ma-nav">
       <nav className="ma-nav__bar" aria-label="Main">
-        <a href="/" className="ma-nav__logo ma-wordmark" aria-label="The Missing API home">
-          <MarkIcon width={24} height={24} />
-          <span>Missing API</span>
-        </a>
+        <Logo />
         <div className="ma-nav__links">
           {navLinks.map((l) => (
             <a key={l.label} href={l.href} className="ma-nav__link">

@@ -1,5 +1,6 @@
 // Line icons for the landing page, drawn on a 16px grid with a 1.5px stroke.
 import type { SVGProps } from "react";
+import { BrandMark } from "../brand/Logo";
 
 type IconProps = SVGProps<SVGSVGElement>;
 
@@ -11,15 +12,9 @@ const stroke = {
   strokeWidth: 1.5,
 } as const;
 
-/** Wordmark glyph: an orbit with one missing segment and the point that closes it. */
+/** The product mark, shared with the workbench header and the favicon. */
 export function MarkIcon(props: IconProps) {
-  return (
-    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" {...props}>
-      <path d="M19.4 8.2A8 8 0 1 0 20 12" stroke="#FF6363" strokeWidth="2.4" strokeLinecap="round" />
-      <circle cx="12" cy="12" r="3.2" fill="#FF6363" />
-      <circle cx="20" cy="12" r="1.6" fill="#fff" />
-    </svg>
-  );
+  return <BrandMark {...props} />;
 }
 
 /** Workbench: a bench of two panels. */
