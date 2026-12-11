@@ -219,4 +219,4 @@ skip, and 11 matching independent fixtures. The 12 research controls and 26 cand
 
 Third-party code and fonts: React Bits `AnimatedContent` (MIT + Commons Clause, see
 `web/src/vendor/reactbits/LICENSE.md`), GSAP (Standard "no charge" license), and Inter, Geist Mono, JetBrains Mono,
-Archivo and Atkinson Hyperlegible (SIL Open Font License) via Fontsource.
+and Archivo (SIL Open Font License) via Fontsource.
