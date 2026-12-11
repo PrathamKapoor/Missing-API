@@ -50,11 +50,14 @@ def check(bundle):
 def main(argv=None):
     parser = argparse.ArgumentParser()
     commands = parser.add_subparsers(dest="command", required=True)
-    for name in ("verify", "repairs", "check"):
+    for name in ("verify", "repairs", "check", "bundle"):
         sub = commands.add_parser(name)
         sub.add_argument("path", type=Path)
-        if name != "check":
+        if name in ("verify", "repairs"):
             sub.add_argument("--json", action="store_true")
+        if name == "bundle":
+            sub.add_argument("--out", type=Path, required=True,
+                             help="where to write the bundle: the fixture's finding and cheapest repairs, frozen")
         if name == "verify":
             sub.add_argument("--scope")
             sub.add_argument("--unavailable", default="")
@@ -63,6 +66,11 @@ def main(argv=None):
         if args.command == "check":
             return check(Bundle.model_validate_json(args.path.read_bytes()))
         model = load_path(args.path)
+        if args.command == "bundle":
+            bundle = Bundle(model=model, scope=None, unavailable=[], finding=verify(model), repair=search_repairs(model))
+            args.out.write_text(bundle.model_dump_json(indent=2), encoding="utf-8")
+            print(f"Wrote {args.out}: {bundle.finding.verdict}, {bundle.repair.verdict}")
+            return 0
         if args.command == "verify":
             scope = None if args.scope is None else list(filter(None, args.scope.split(",")))
             result = verify(model, scope, filter(None, args.unavailable.split(",")))

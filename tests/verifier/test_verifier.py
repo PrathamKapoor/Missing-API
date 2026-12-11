@@ -196,3 +196,14 @@ def test_unavailable_candidate_refused_by_partner(model):
     assert "AS-4" in next(c for c in model.candidates if c.id == query).derivation
     report = search_repairs(model, unavailable=[query])
     assert report.verdict == "NO_PERMITTED_REPAIR" and report.optimality == "verified"
+
+
+def test_bundle_command_round_trips_and_rejects_tampering(tmp_path):
+    fixture = Path(__file__).resolve().parents[2] / "fixtures" / "airline_last_seat.json"
+    out = tmp_path / "bundle.json"
+    assert main(["bundle", str(fixture), "--out", str(out)]) == 0
+    assert main(["check", str(out)]) == 0
+    bundle = json.loads(out.read_text(encoding="utf-8"))
+    bundle["finding"]["verdict"] = "SUFFICIENT"
+    out.write_text(json.dumps(bundle), encoding="utf-8")
+    assert main(["check", str(out)]) == 1
