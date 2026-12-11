@@ -288,7 +288,10 @@ def test_no_console_errors_and_cta_while_animating(browser: Browser) -> None:
 
         page.go_back(wait_until="networkidle")
         expect(page.locator("h1")).to_have_text("Could the agent have known?", timeout=2000)
-        expect(page.locator("canvas.aurora-canvas")).to_have_count(1, timeout=2000)
+        # Aurora mounts only on hardware WebGL2 (headless SwiftShader gets the static gradient); either way, coming
+        # back must not leave a second canvas behind.
+        background = page.locator("section.hero").get_attribute("data-background")
+        expect(page.locator("canvas.aurora-canvas")).to_have_count(1 if background == "aurora" else 0, timeout=2000)
 
         assert not errors, f"Expected zero console/page errors, got: {errors}"
     finally:

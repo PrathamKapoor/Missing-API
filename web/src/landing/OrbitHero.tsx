@@ -22,9 +22,16 @@ function useMedia(query: string) {
   return match;
 }
 
+/** True only for hardware WebGL2. Software rasterisers expose WebGL2 but draw Aurora at about 150 ms a frame,
+ * so they get the static gradient instead. */
 function hasWebGL2() {
   try {
-    return !!document.createElement('canvas').getContext('webgl2');
+    const gl = document.createElement('canvas').getContext('webgl2');
+    if (!gl) return false;
+    const info = gl.getExtension('WEBGL_debug_renderer_info');
+    const renderer = info ? String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL)) : '';
+    gl.getExtension('WEBGL_lose_context')?.loseContext();
+    return !/swiftshader|llvmpipe|softpipe|software|basic render/i.test(renderer);
   } catch {
     return false;
   }
@@ -168,6 +175,7 @@ export function OrbitHero() {
       ref={sectionRef}
       className="hero"
       aria-labelledby="hero-title"
+      data-background={webgl && !reduced ? 'aurora' : 'static'}
       onPointerMove={onPointerMove}
       onPointerLeave={onPointerLeave}
     >
