@@ -9,8 +9,8 @@ resolve the uncertainty.
 
 <br />
 
-[![Unit and service tests](https://img.shields.io/badge/unit%20%26%20service%20tests-57%20passing-10b981?style=flat-square)](#reproduce-the-reported-results)
-[![Browser checks](https://img.shields.io/badge/browser%20checks-22%20passing%2C%201%20skipped-10b981?style=flat-square)](#reproduce-the-reported-results)
+[![Unit and service tests](https://img.shields.io/badge/unit%20%26%20service%20tests-76%20passing-10b981?style=flat-square)](#reproduce-the-reported-results)
+[![Browser checks](https://img.shields.io/badge/browser%20checks-29%20passing-10b981?style=flat-square)](#reproduce-the-reported-results)
 
 <br />
 
@@ -139,7 +139,9 @@ macOS or Linux, from the repository root:
 ./scripts/run.sh --reset-demo
 ```
 
-Open **http://127.0.0.1:8000**, click **Open the workbench**, then **Investigate this decision**. The bar above each
+Open **http://127.0.0.1:8000**, click **Open the workbench**, then **Investigate this decision**. For a two-minute
+version, open **http://127.0.0.1:8000/judge**: pick a passenger, see the two situations the agent cannot tell apart,
+add the existing interline lookup, then test it stale. Every verdict there comes from the verifier on that request. The bar above each
 screen names the next step and the role that takes it; switch roles with **Acting as** in the top bar. **Reset demo**
 starts the case again while the app runs.
 
@@ -149,11 +151,17 @@ starts the case again while the app runs.
 These steps were exercised on Windows 11 with PowerShell 7, Python 3.13 and Node 24. The macOS and Linux launcher
 was not run for this revision.
 
+**The hosted demo** at [missingapi.vercel.app](https://missingapi.vercel.app) is built by Vercel from this
+repository. Its project settings live in Vercel, not in this repository, so the reproducible equivalent is the local
+launcher above. The hosted copy keeps audits in temporary storage on whichever function instance answers: an audit
+created in one session may not be found from another, and it does not survive an instance being replaced. Treat
+hosted workspaces as disposable; durable, resumable audits across instances have not been tested.
+
 ---
 
 ## Reproduce the reported results
 
-Tested from a clean clone of commit [`05704b9`](https://github.com/PrathamKapoor/Missing-API/commit/05704b939cea12c6709024c35d7c804394e0c16e)
+Tested from a clean clone of commit [`3f13d3d`](https://github.com/PrathamKapoor/Missing-API/commit/3f13d3d2b749e01088ba716f3f4996fbdedfd5e5)
 on Windows 11 (PowerShell 7, Python 3.13, Node 24), in recorded mode with no API key. Every command runs from the
 repository root. On macOS or Linux, use `.venv/bin/python` in place of `.\.venv\Scripts\python`.
 
@@ -181,26 +189,40 @@ mkdir replay-check
 
 | Check | Command | Verified result |
 |---|---|---|
-| Unit and service tests | `.\.venv\Scripts\python -m pytest tests -q` | `57 passed` |
-| Chromium browser checks | `.\.venv\Scripts\python -m pytest e2e -q -rs` | `22 passed, 1 skipped` (see below) |
-| Public fixtures with published answers | `.\.venv\Scripts\python e2e/evaluate_independent.py --offline --fixtures fixtures --labels e2e/public_control_labels.json` | `mismatches=0` on all 3 public fixtures |
+| Unit and service tests | `.\.venv\Scripts\python -m pytest tests -q` | `76 passed` |
+| Chromium browser and API checks | `.\.venv\Scripts\python -m pytest e2e -q -rs` | `29 passed`, none skipped |
+| Public fixtures with published answers | `.\.venv\Scripts\python e2e/evaluate_independent.py --offline --fixtures fixtures --labels e2e/public_control_labels.json` | `Evaluated 3 of 3`, `mismatches=0/3`, exit code 0 |
+| An empty fixture folder is refused | `mkdir empty-check` then `.\.venv\Scripts\python e2e/evaluate_independent.py --offline --fixtures empty-check --labels e2e/public_control_labels.json` | `Refusing to evaluate 0 fixture file(s) against 3 label(s)`, exit code 2 |
 | Offline replay of the API-downloaded bundle | `.\.venv\Scripts\python -m missingapi.replay check replay-check/bundle.json` | `finding match`, exit code 0 |
 | Rejection of a tampered copy | `.\.venv\Scripts\python -c "import json; b = json.load(open('replay-check/bundle.json')); b['finding']['verdict'] = 'SUFFICIENT'; json.dump(b, open('replay-check/tampered.json', 'w'))"` then `.\.venv\Scripts\python -m missingapi.replay check replay-check/tampered.json` | `finding mismatch verdict`, exit code 1 |
 
 Read the exit code with `$LASTEXITCODE` in PowerShell or `$?` in a POSIX shell.
 
-**The one skip.** The browser check for a duplicate release request needs a case with a passing rehearsal and both
-current approvals. After the other checks run, the demo case no longer has one, so the server answers 409 and the
-test skips with that reason.
+**Nothing is skipped.** The duplicate-release check builds its own case: the recorded investigation, the partner's
+answer, the resumed run's passing rehearsal and both approvals. It then releases twice with one key and gets one
+receipt.
+
+**What the evaluator accepts.** It runs only when the fixture ids in the folder and the labels match one for one,
+with no repeats, and it prints the denominator. In API mode it also refuses a server whose model differs from the
+local file. API mode reports the last-seat repair as Unknown until the partner confirms AS-4, because the service
+holds back that query until then; the published labels describe the offline result, so use `--offline` to compare
+with them.
+
+**Scope and actions.** The command-line verifier, repair search, saved bundles and the service use one default
+scope: inventoried lookups the investigator role may call. A scope that adds anything the investigator cannot use is
+labelled a reviewer what-if in the result. A model whose situations list an action the decision contract does not
+declare is rejected before either checker runs.
 
 **Independent fixtures.** The eleven fixtures in `fixtures/independent/` were written without access to the
 verifier code. Their expected answers are kept private so they never reach the agent or this repository. With those
-answers, all 11 match at this revision (0 mismatches; 3 of the results are Unknown, as expected). A public clone can
+answers, all 11 were evaluated and all 11 match at this revision (`Evaluated 11 of 11`, 0 mismatches; 3 of the
+results are Unknown, as expected). A public clone can
 run every one of those fixtures through the verifier, but it cannot compare them with the expected answers; the
 public fixtures above are the reproducible control.
 
-**Earlier baseline.** At commit `e13704b` the same suites gave 49 unit and service passes, 11 browser passes with one
-skip, and 11 matching independent fixtures. The 12 research controls and 26 candidate subsets in the
+**Earlier baselines.** At commit `05704b9` the suites gave 57 unit and service passes and 22 browser passes with one
+skip; at `e13704b`, 49 unit and service passes, 11 browser passes with one skip, and 11 matching independent
+fixtures. The 12 research controls and 26 candidate subsets in the
 [product requirements](docs/design/product-requirements.md) come from earlier research, not from this build.
 
 ---
@@ -212,7 +234,8 @@ skip, and 11 matching independent fixtures. The 12 research controls and 26 cand
 - **Finite cases.** A verdict holds for the situations, lookups and candidate queries that were modelled. "Cheapest"
   means cheapest among the authorized candidates searched, under costs the owner declared.
 - **Freshness.** The withdrawal depends on assumption AS-5: the interline lookup shows the partner's current status
-  at decision time. `fixtures/airline_interline_lag.json` shows what happens when it lags.
+  at decision time, with results at most 120 seconds old. `fixtures/airline_interline_lag.json` shows what happens
+when it lags; the judge walkthrough's last step runs it.
 - **Unknown stays Unknown.** A timed-out or expired answer is never replaced by a guess, and a repair that depends on
   a source that is not answering is reported as Unknown.
 - **Live mode.** Live mode depends on Gemini's availability and an API key; the recorded run does not.
