@@ -32,6 +32,27 @@ def test_hero_first_paint(browser: Browser) -> None:
         context.close()
 
 
+def test_hero_is_full_bleed_with_the_cta_on_first_paint(browser: Browser) -> None:
+    for width, height in ((1920, 1080), (1366, 768), (390, 844), (320, 568)):
+        context = browser.new_context(viewport={"width": width, "height": height})
+        page = context.new_page()
+        try:
+            page.goto(f"{BASE_URL}/", wait_until="networkidle")
+            box = page.locator("section.ma-hero canvas").evaluate(
+                """c => { const r = c.getBoundingClientRect();
+                    return {left: r.left, right: r.right, cssW: Math.round(r.width), w: c.width, dpr: Math.min(2, devicePixelRatio)}; }"""
+            )
+            # The ribbon artwork spans the viewport, and its drawing buffer matches its rendered size.
+            assert box["left"] == 0 and box["right"] == width, f"{width}px: canvas spans {box['left']}..{box['right']}"
+            assert box["w"] == round(box["cssW"] * box["dpr"]), f"{width}px: backing {box['w']} for {box['cssW']} CSS px"
+            cta = page.locator("section.ma-hero").get_by_role("link", name="Open the workbench")
+            expect(cta).to_be_visible()
+            bottom = cta.evaluate("el => el.getBoundingClientRect().bottom")
+            assert bottom <= height, f"{width}x{height}: the workbench button ends at {bottom}px, below the first screen"
+        finally:
+            context.close()
+
+
 def test_case_link_moves_scroll_and_focus(browser: Browser) -> None:
     context = browser.new_context(viewport={"width": 1440, "height": 900})
     page = context.new_page()

@@ -4,8 +4,10 @@ import { useEffect, useRef } from "react";
  * Hero ribbons on a procedural 2D canvas (no texture, no shader). The backing store is the CSS size times
  * devicePixelRatio (capped at 2). Wide flat-red bands, packed edge to edge with thin dark seams, carry fine
  * per-pixel grain; their upper-right edges are crisp, their lower-left edges ramp over ~10px, and both ends
- * dissolve into one-pixel grain with a faint blue fringe. Geometry is in CSS px of the 1200x954 desktop canvas
- * and scales with the canvas.
+ * dissolve into one-pixel grain with a faint blue fringe. Geometry is in CSS px of a 1200x954 design and scales
+ * with the canvas height, so the grain never stretches. The canvas fills the full-width hero; on screens wider
+ * than the design the outer bands run further along the diagonal, out to both edges. The base is true black
+ * and the lower edge fades out into the next section.
  */
 
 type Band = {
@@ -19,11 +21,12 @@ type Band = {
   glow: number; // brightness multiplier
 };
 
-const GW = 1200; // design width in CSS px (desktop canvas)
+const GW = 1200; // design width in CSS px
+const GH = 954; // design height in CSS px
 const CY = 0.4895; // canvas centre row (467 / 954)
 
 // Band centres and widths across the diagonal, and how far each runs along it.
-const BANDS: Band[] = [
+const BASE: Band[] = [
   { c: -672, w: 2, a0: -252, a1: 23, curve: 0, amp: 14, phase: 0.4, glow: 0.6 },
   { c: -574, w: 20, a0: -117, a1: 153, curve: 14, amp: 18, phase: 1.1, glow: 0.85 },
   { c: -467, w: 44, a0: -187, a1: 203, curve: 30, amp: 22, phase: 2.3, glow: 0.95 },
@@ -38,7 +41,7 @@ const BANDS: Band[] = [
   { c: 363, w: 2, a0: -137, a1: 108, curve: 0, amp: 14, phase: 3.6, glow: 0.6 },
 ];
 
-const BG = [7, 8, 10] as const;
+const BG = [0, 0, 0] as const; // the page's true black
 const FADE = 56; // CSS px of the dissolving grain at each end of a band
 const RAMP = 10; // CSS px soft ramp on the lower-left edge
 
@@ -59,6 +62,7 @@ export function HeroCanvas() {
     let W = 0;
     let H = 0;
     let S = 1; // backing pixels per design-grid unit
+    let BANDS = BASE;
     let img: ImageData;
     let buf32: Uint32Array;
     let noise: Float32Array;
@@ -71,7 +75,13 @@ export function HeroCanvas() {
       const rect = canvas.getBoundingClientRect();
       W = Math.max(1, Math.round(rect.width * dpr));
       H = Math.max(1, Math.round(rect.height * dpr));
-      S = W / GW;
+      S = H / GH;
+      // wider than the design: lengthen the outer bands along the diagonal so the artwork reaches both edges
+      const extra = Math.max(0, (W / S - GW) / 2);
+      BANDS = BASE.map((b) => {
+        const reach = extra * 1.1 * Math.min(1, Math.abs(b.c) / 470);
+        return b.c < 0 ? { ...b, a0: b.a0 - reach } : { ...b, a1: b.a1 + reach };
+      });
       canvas.width = W;
       canvas.height = H;
       img = ctx.createImageData(W, H);
@@ -89,9 +99,10 @@ export function HeroCanvas() {
     const buildClear = () => {
       clear = new Float32Array(W * H).fill(1);
       // soft fade at the canvas's top and bottom edges, so no band is cut off by the canvas boundary
-      const edge = 60 * S;
+      const top = 60 * S;
+      const bottom = 180 * S; // longer at the foot, so the hero melts into the section below
       for (let y = 0; y < H; y++) {
-        const m = smooth(Math.min(y, H - 1 - y) / edge);
+        const m = smooth(Math.min(y / top, (H - 1 - y) / bottom));
         if (m < 1) clear.fill(m, y * W, y * W + W);
       }
       const hero = canvas.closest("section") ?? document;
