@@ -15,11 +15,11 @@ import { ApprovalScreen } from './components/ApprovalScreen';
 import { ReportScreen } from './components/ReportScreen';
 
 const STAGES: { id: Stage; label: string }[] = [
-  { id: 'case', label: 'The decision' },
+  { id: 'case', label: 'Decision' },
   { id: 'investigation', label: 'Investigation' },
-  { id: 'finding', label: 'What the agent can see' },
-  { id: 'repairs', label: 'Repairs compared' },
-  { id: 'approval', label: 'Rehearse and approve' },
+  { id: 'finding', label: 'Evidence' },
+  { id: 'repairs', label: 'Repairs' },
+  { id: 'approval', label: 'Approval' },
   { id: 'report', label: 'Report' },
 ];
 const ROLES: Role[] = ['investigator', 'service_owner', 'partner_steward', 'qa'];
@@ -30,18 +30,30 @@ function stageFromHash(): Stage | null {
   return STAGES.some((s) => s.id === h) ? h : null;
 }
 
-function stageSub(stage: Stage, v: AuditView | null): string {
-  if (!v) return '';
+/** A rail sub-line only when it tells the person something they can act on. */
+function stageSub(stage: Stage, v: AuditView): { text: string; tone?: 'warn' } | null {
   switch (stage) {
-    case 'case': return v.contract.success_criteria === 'approved' ? 'Contract approved' : 'Needs review';
-    case 'investigation': {
-      const open = v.clarifications.filter((c) => c.status === 'open').length;
-      return open ? 'Question waiting' : v.timeline.length ? `${v.timeline.length} step${v.timeline.length === 1 ? '' : 's'}` : 'Not started';
-    }
-    case 'finding': return v.finding ? v.finding.verdict.replace(/_/g, ' ').toLowerCase() : 'Not checked';
-    case 'repairs': return v.proposal.status === 'withdrawn' ? 'Withdrawn' : v.repair ? v.repair.verdict.replace(/_/g, ' ').toLowerCase() : 'Not compared';
-    case 'approval': return v.release ? 'Released' : v.rehearsal ? (v.rehearsal.passed ? 'Rehearsed' : 'Rehearsal failed') : 'Not rehearsed';
-    case 'report': return v.finding ? 'Ready' : 'Waiting';
+    case 'case': return v.contract.success_criteria === 'approved' ? null : { text: 'Needs owner approval', tone: 'warn' };
+    case 'investigation':
+      if (v.clarifications.some((c) => c.status === 'open')) return { text: 'Waiting for partner' };
+      return v.run?.status === 'running' ? { text: 'Running' } : null;
+    case 'approval':
+      if (v.superseded_release) return { text: 'Do not act on earlier release', tone: 'warn' };
+      if (v.release || v.proposal.status === 'withdrawn') return null;
+      if (v.rehearsal && !v.rehearsal.passed) return { text: 'Rehearsal failed', tone: 'warn' };
+      return v.rehearsal?.passed ? { text: 'Waiting for approval' } : null;
+    default: return null;
+  }
+}
+
+function stageDone(stage: Stage, v: AuditView): boolean {
+  switch (stage) {
+    case 'case': return v.timeline.some((t) => t.kind.includes('agent') || t.kind.includes('tool'));
+    case 'investigation': return !!v.finding && v.run?.status !== 'running' && !v.clarifications.some((c) => c.status === 'open');
+    case 'finding': return !!v.finding;
+    case 'repairs': return !!v.repair || v.proposal.status === 'withdrawn';
+    case 'approval': return !!v.release || v.proposal.status === 'withdrawn';
+    case 'report': return false;
   }
 }
 
@@ -63,6 +75,7 @@ export default function App() {
   const [report, setReport] = useState<Report | null>(null);
   const [reportError, setReportError] = useState<string | null>(null);
   const mainRef = useRef<HTMLElement>(null);
+  const railRef = useRef<HTMLElement>(null);
   const loadStateRef = useRef(loadState);
   loadStateRef.current = loadState;
 
@@ -177,6 +190,12 @@ export default function App() {
     }
   }, [refresh, role]);
 
+  // On narrow screens the rail scrolls sideways; keep the current step in view without moving the page.
+  useEffect(() => {
+    const list = railRef.current?.querySelector('ol');
+    const cur = railRef.current?.querySelector<HTMLElement>('[aria-current="step"]');
+    if (list && cur && list.scrollWidth > list.clientWidth) list.scrollLeft = cur.offsetLeft - 16;
+  }, [stage, loadState]);
   useEffect(() => { if (!toast) return; const t = window.setTimeout(() => setToast(null), 6000); return () => window.clearTimeout(t); }, [toast]);
 
   const resetDemo = () => run('Demo case reset', async () => {
@@ -236,7 +255,6 @@ export default function App() {
           <Logo className="brand" />
           <div className="wb-bar__place">
             <span className="kicker">Workbench</span>
-            {view && <span className="wb-bar__case">{view.title}</span>}
           </div>
           <div className="wb-bar__right">
             {view && (
@@ -282,20 +300,30 @@ export default function App() {
 
       {loadState === 'ready' && view && (
         <div className="layout">
-          <nav className="rail" aria-label="Audit steps">
+          <nav className="rail" aria-label="Audit steps" ref={railRef}>
             <ol>
               {STAGES.map((s, i) => (
                 <li key={s.id}>
-                  <button aria-current={stage === s.id ? 'step' : undefined} onClick={() => setStage(s.id)}>
-                    <span className="n" aria-hidden="true">{i + 1}</span>
-                    <span><span className="label">{s.label}</span><span className="sub">{stageSub(s.id, view)}</span></span>
-                  </button>
+                  {(() => {
+                    const sub = stageSub(s.id, view);
+                    const done = stageDone(s.id, view);
+                    return (
+                      <button aria-current={stage === s.id ? 'step' : undefined} data-done={done || undefined} onClick={() => setStage(s.id)}>
+                        <span className="n" aria-hidden="true">{done ? '✓' : i + 1}</span>
+                        <span>
+                          <span className="label">{s.label}</span>
+                          {done && <span className="visually-hidden"> (complete)</span>}
+                          {sub && <span className="sub" data-tone={sub.tone}>{sub.text}</span>}
+                        </span>
+                      </button>
+                    );
+                  })()}
                 </li>
               ))}
             </ol>
           </nav>
           <main id="main" ref={mainRef} tabIndex={-1}>
-            {next && (
+            {next && stage !== 'case' && (
               <div className="next-bar" role="region" aria-label="Next step">
                 <div className="what">
                   <span className="kicker kicker--accent">Next step{next.role ? ` · ${ROLE_LABEL[next.role] ?? next.role}` : ''}</span>
@@ -329,7 +357,10 @@ export default function App() {
                 )}
               </>;
             })()}
-            {stage === 'case' && <CaseScreen view={view} busy={busy} canInvestigate={role === 'investigator'} onInvestigate={handlers.investigate} />}
+            {stage === 'case' && <CaseScreen view={view} action={cta ? {
+              label: cta.label, onClick: doNext, disabled: busy,
+              note: cta.kind === 'switch-role' ? next?.label : undefined,
+            } : null} />}
             {stage === 'investigation' && <InvestigationScreen view={view} role={role} busy={busy} onInvestigate={handlers.investigate} onAnswer={handlers.answer} onFault={handlers.fault} />}
             {stage === 'finding' && <FindingScreen view={view} worlds={worlds} evidenceError={evidenceError} busy={busy} onVerify={handlers.verify}
               scopeChange={scopeChange} />}
@@ -338,8 +369,10 @@ export default function App() {
             {stage === 'report' && <ReportScreen session={session} view={view} report={report} reportError={reportError} onLoad={handlers.loadReport} busy={busy} />}
             {health && (
               <footer className="fine wb-footer">
+                <details className="disclosure--text"><summary>Service details</summary>{' '}
                 Investigator route: {health.routes.investigator.provider}{health.routes.investigator.model ? ` (${health.routes.investigator.model})` : ''}, {health.routes.investigator.available ? 'available' : 'unavailable'}. {health.routes.investigator.detail}
                 {' '}TrueForge runtime: {health.routes.trueforge.available ? 'available' : 'not available'}. {health.routes.trueforge.detail} Schema {health.schema_version}. Revision {view.revision}.
+                </details>
               </footer>
             )}
           </main>

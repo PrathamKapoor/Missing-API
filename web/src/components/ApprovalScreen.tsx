@@ -26,11 +26,10 @@ export function ApprovalScreen({ view, worlds, role, busy, onApprove, onRelease,
     <div>
       <section className="section">
         <h2>Rehearse and approve</h2>
-        <p className="lede">
-          The proposed query runs against a synthetic partner service, including waitlisted, expired, denied and
-          timed-out answers. Owners then approve the exact bundle. Any later change to the policy, permissions or
-          inventory invalidates the approval.
-        </p>
+        {view.proposal.status !== 'withdrawn' && <p className="lede">
+          The proposed query is tested against a simulated partner, including waitlisted, expired, denied and timed-out
+          answers. Both owners then approve this exact version; any later change cancels their approval.
+        </p>}
         {view.proposal.status === 'withdrawn' && (
           <>
             {view.superseded_release && (
@@ -43,7 +42,7 @@ export function ApprovalScreen({ view, worlds, role, busy, onApprove, onRelease,
           </>
         )}
       </section>
-      {view.proposal.status === 'withdrawn' ? <StaleList view={view} stale={stale} /> : <>
+      {view.proposal.status === 'withdrawn' ? <StaleList view={view} stale={stale} withdrawn /> : <>
 
       <section className="section">
         <h3 style={{ marginBottom: 8 }}>Sandbox rehearsal</h3>
@@ -117,7 +116,10 @@ export function ApprovalScreen({ view, worlds, role, busy, onApprove, onRelease,
 
       <section className="section" aria-labelledby="approve-h">
         <h3 id="approve-h" style={{ marginBottom: 8 }}>Approvals</h3>
-        <p className="fine" style={{ marginBottom: 12 }}>Bundle under review: <span className="digest">{shortDigest(view.bundle_digest)}</span> (revision {view.revision})</p>
+        <div className="fine approval-version">
+          <span>Approvals apply to this exact version.</span>
+          <details className="disclosure--text"><summary>Technical details</summary>Bundle digest <span className="digest">{shortDigest(view.bundle_digest)}</span>, revision {view.revision}.</details>
+        </div>
         <div className="approval-grid">
           {APPROVER_ROLES.map((r) => {
             const a = approvedBy(r) ?? deniedBy(r);
@@ -151,7 +153,7 @@ export function ApprovalScreen({ view, worlds, role, busy, onApprove, onRelease,
           <div className="receipt" role="status">
             <Status s="ok">Released</Status>
             <p style={{ marginTop: 8 }}>Change request <strong>{view.release.change_request_id}</strong></p>
-            <p className="fine">Receipt {view.release.receipt_id}, {when(view.release.at)}, bundle <span className="digest">{shortDigest(view.release.bundle_digest)}</span></p>
+            <p className="fine">Receipt {view.release.receipt_id}, {when(view.release.at)}. <span className="digest" title="Bundle digest">{shortDigest(view.release.bundle_digest)}</span></p>
             <p className="fine" style={{ marginTop: 8 }}>Production release belongs to the data owner. This receipt is the change request they act on.</p>
             <button className="btn secondary small" style={{ marginTop: 12 }} disabled={busy || role !== 'service_owner'} onClick={onRelease}>
               Send the release request again
@@ -173,14 +175,15 @@ export function ApprovalScreen({ view, worlds, role, busy, onApprove, onRelease,
   );
 }
 
-function StaleList({ stale }: { view: AuditView; stale: AuditView['approvals'] }) {
+function StaleList({ stale, withdrawn }: { view: AuditView; stale: AuditView['approvals']; withdrawn?: boolean }) {
   if (!stale.length) return null;
   return (
     <div className="panel" style={{ marginTop: 16 }}>
       <strong>Approvals that no longer count</strong>
       <ul style={{ margin: '4px 0 0', paddingLeft: 18 }}>
         {stale.map((a, i) => (
-          <li key={i}>{ROLE_LABEL[a.role] ?? a.role} {a.decision === 'approve' ? 'approved' : 'denied'} bundle <span className="digest">{shortDigest(a.bundle_digest)}</span>: {a.invalid_reason ?? 'the bundle has changed since'}</li>
+          <li key={i}>{ROLE_LABEL[a.role] ?? a.role} {a.decision === 'approve' ? 'approved' : 'denied'} an earlier version{' '}
+            <span className="digest" title="Bundle digest">({shortDigest(a.bundle_digest)})</span>: {withdrawn ? 'it was cancelled when the proposal was withdrawn.' : a.invalid_reason ?? 'it has changed since.'}</li>
         ))}
       </ul>
     </div>

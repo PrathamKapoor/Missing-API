@@ -45,10 +45,11 @@ def test_full_journey(browser: Browser, viewport_name: str, width: int, height: 
         page.goto(f"{BASE_URL}/workbench", wait_until="networkidle")
 
         h1 = page.locator("h1")
-        expect(h1).to_contain_text("Who should get it?")
+        expect(h1).to_contain_text("Who gets the last seat on NV 417?")
         main = page.locator("main")
-        expect(main).to_contain_text(re.compile("policy", re.I))
-        investigate_btn = page.get_by_role("button", name="Investigate this decision")
+        expect(main).to_contain_text("departing before 18:00")
+        expect(page.get_by_text("Rebooking rules", exact=True)).to_be_visible()
+        investigate_btn = page.get_by_role("button", name="Start investigation")
         expect(investigate_btn).to_be_visible()
         _shot(page, viewport_name, "01-case.png")
 
@@ -77,7 +78,7 @@ def test_full_journey(browser: Browser, viewport_name: str, width: int, height: 
 
         # 3. What the agent can see
         nav = page.get_by_role("navigation", name="Audit steps")
-        nav.get_by_role("button", name=re.compile("What the agent can see")).click()
+        nav.get_by_role("button", name=re.compile("Evidence")).click()
         expect(main).to_contain_text("Visible to reviewers only")
 
         role_select.select_option("service_owner")
@@ -92,7 +93,7 @@ def test_full_journey(browser: Browser, viewport_name: str, width: int, height: 
         _shot(page, viewport_name, "03-finding.png")
 
         # 4. Repairs compared
-        nav.get_by_role("button", name=re.compile("Repairs compared")).click()
+        nav.get_by_role("button", name=re.compile("Repairs")).click()
         compare_btn = page.get_by_role("button", name="Compare the permitted repairs")
         if compare_btn.count() > 0 and compare_btn.is_visible():
             compare_btn.click()
@@ -127,12 +128,12 @@ def test_full_journey(browser: Browser, viewport_name: str, width: int, height: 
         _shot(page, viewport_name, "05-approval-released.png")
 
         # 6. Opposite outcome: withdraw proposal by revealing existing lookup
-        nav.get_by_role("button", name=re.compile("Repairs compared")).click()
+        nav.get_by_role("button", name=re.compile("Repairs")).click()
         role_select.select_option("service_owner")
         page.get_by_role("button", name="Add it to the agent's inventory").first.click()
         expect(main).to_contain_text("Proposal withdrawn", timeout=15000)
 
-        nav.get_by_role("button", name=re.compile("Rehearse and approve")).click()
+        nav.get_by_role("button", name=re.compile("Approval")).click()
         expect(main).to_contain_text("Approvals that no longer count")
         _shot(page, viewport_name, "06-withdrawn.png")
 
@@ -144,7 +145,7 @@ def test_full_journey(browser: Browser, viewport_name: str, width: int, height: 
         page.get_by_role("button", name="Simulate a timeout").click()
         expect(main).to_contain_text("Source down", timeout=15000)
 
-        nav.get_by_role("button", name=re.compile("What the agent can see")).click()
+        nav.get_by_role("button", name=re.compile("Evidence")).click()
         expect(page.locator(".verdict-banner .status")).to_contain_text(re.compile("Unknown", re.I))
 
         nav.get_by_role("button", name=re.compile("Investigation")).click()

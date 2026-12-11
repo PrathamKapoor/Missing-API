@@ -1,6 +1,6 @@
 import AnimatedContent from '../vendor/reactbits/AnimatedContent';
 import type { AuditView, EvidenceWorld, Finding } from '../api';
-import { ObsLines, Status, actionLabel, formatValue, humanKey, obsLabel } from '../ui';
+import { Status, actionLabel, formatValue, humanKey, obsLabel } from '../ui';
 
 interface Props {
   view: AuditView;
@@ -27,7 +27,7 @@ function EvidenceChange({ change, label }: { change: ScopeChange; label: (id: st
   );
 }
 
-const COLS = 'minmax(170px, 1.1fr) minmax(200px, 1.4fr) minmax(170px, 1fr) minmax(170px, 1fr)';
+const COLS = 'minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 1fr)';
 
 /** Truth keys whose values differ between the worlds of one class. Object values are left to the details view. */
 function differingKeys(ws: EvidenceWorld[]): string[] {
@@ -48,6 +48,22 @@ export function WorldStrips({ view, finding, worlds, evidenceError, scopeChange 
   const added = new Set(scopeChange?.added ?? []);
   const label = (q: string) => obsLabel(q, view.inventory, view.candidates);
   const changed = scopeChange && (scopeChange.added.length > 0 || scopeChange.removed.length > 0);
+
+  // The airline facts the agent sees. They are identical for every situation in a group, so they are listed once.
+  const SharedFacts = ({ obs, n }: { obs: Record<string, unknown>; n: number }) => (
+    <div className="shared">
+      <p className="slist-caption">{n > 1 ? `What the agent's tools return, the same in all ${n}` : "What the agent's tools return"}</p>
+      <dl className="kvlist">
+        {scope.map((q) => (
+          <div key={q} className={added.has(q) ? 'is-new' : undefined}>
+            <dt>{label(q)}{added.has(q) && <span className="new-tag">New</span>}</dt>
+            <dd>{formatValue(obs[q])}</dd>
+          </div>
+        ))}
+      </dl>
+    </div>
+  );
+
   return (
     <div>
       {changed && <EvidenceChange change={scopeChange} label={label} />}
@@ -59,87 +75,61 @@ export function WorldStrips({ view, finding, worlds, evidenceError, scopeChange 
         const n = cls.world_ids.length || cls.world_count || 0;
         const witness = finding.witnesses.find((w) => w.world_ids.length && w.world_ids.every((id) => cls.world_ids.includes(id)));
         const inWitness = new Set(witness?.world_ids ?? []);
+        const title = cls.status === 'gap'
+          ? `${n ? `${n} situations` : 'Situations'} the agent cannot tell apart`
+          : n === 1 ? 'A situation the agent can recognise' : `${n ? `${n} situations` : 'Situations'} with one action that fits all`;
+        const note = cls.status === 'gap'
+          ? 'They need different actions, so no single choice is right in all of them.'
+          : cls.common_actions[0] ? `${actionLabel(cls.common_actions[0], view.contract)} works in all of them.` : null;
         if (!cls.world_ids.length) {
           return (
-            <section className="bay" key={cls.class_id} aria-labelledby={`bay-${gi}`}>
-              <div className="bay-head">
-                <h3 id={`bay-${gi}`}>{cls.status === 'gap' ? `${n ? `${n} situations` : 'Situations'} the agent cannot tell apart` : `${n ? `${n} situations` : 'Situations'} the agent can handle`}</h3>
-                <Status s={cls.status} />
-              </div>
-              <p><span className="muted">Visible to reviewers only:</span> which situations these are and which actions work in each. The agent's tools return:</p>
-              <div className="strip" style={{ gridTemplateColumns: '1fr', marginTop: 8 }}>
-                <div className="same">
-                  {scope.map((q) => (
-                    <span key={q} style={{ display: 'block', marginBottom: 4 }}>
-                      <span className="cell-label">{obsLabel(q, view.inventory, view.candidates)}</span>
-                      <ObsLines value={cls.observation[q]} />
-                    </span>
-                  ))}
-                </div>
-              </div>
+            <section className="group" key={cls.class_id} aria-labelledby={`bay-${gi}`}>
+              <div className="group-head"><h3 id={`bay-${gi}`}>{title}</h3><Status s={cls.status} /></div>
+              <SharedFacts obs={cls.observation as Record<string, unknown>} n={n} />
+              <p className="restricted">Visible to reviewers only: which situations these are, and which actions work in each.</p>
             </section>
           );
         }
         return (
-          <section className="bay" key={cls.class_id} aria-labelledby={`bay-${gi}`}>
-            <div className="bay-head">
-              <h3 id={`bay-${gi}`}>
-                {cls.status === 'gap'
-                  ? `${n} situations the agent cannot tell apart`
-                  : n === 1 ? 'A situation the agent can recognise' : `${n} situations that look alike, with one action that fits all`}
-              </h3>
+          <section className="group" key={cls.class_id} aria-labelledby={`bay-${gi}`}>
+            <div className="group-head">
+              <h3 id={`bay-${gi}`}>{title}</h3>
               <Status s={cls.status} />
-              {witness && n > witness.world_ids.length && (
-                <span className="fine">The {witness.world_ids.length} marked strips are the smallest example on their own.</span>
-              )}
-              <span className="fine">
-                {cls.status === 'gap'
-                  ? 'No single action works in all of them.'
-                  : `One action works in all of them: ${actionLabel(cls.common_actions[0], view.contract)}.`}
-              </span>
             </div>
-            <div className="strip-scroller">
-              <div className="strip-header" style={{ gridTemplateColumns: COLS }} aria-hidden="true">
+            {note && <p className="group-note">{note}</p>}
+            <SharedFacts obs={cls.observation as Record<string, unknown>} n={n} />
+            <div className="slist">
+              <div className="slist__head" style={{ gridTemplateColumns: COLS }} aria-hidden="true">
                 <div>Situation</div>
-                <div>What the agent's tools return (same in every row)</div>
-                <div className="hl">≠ The fact that differs (hidden from the agent)</div>
-                <div>Actions that work</div>
+                <div className="hl">Hidden from the agent</div>
+                <div>Action that works</div>
               </div>
               <AnimatedContent
                 key={`${finding.model_digest}-${cls.class_id}-${scope.join(',')}`}
                 className="strips"
                 trigger="mount"
-                stagger={0.22}
-                distance={28}
-                direction="horizontal"
-                duration={0.55}
+                stagger={0.12}
+                distance={12}
+                duration={0.4}
                 ease="power2.out"
                 role="list"
               >
                 {[...cls.world_ids].sort((a, b) => Number(inWitness.has(b)) - Number(inWitness.has(a))).map((wid, i) => {
                   const w = byId.get(wid);
                   const acts = w?.valid_actions ?? findActions(finding, wid);
+                  const marked = inWitness.has(wid) && n > inWitness.size;
                   return (
-                    <div className="strip" role="listitem" data-s={cls.status} data-witness={inWitness.has(wid) && n > inWitness.size ? 'true' : undefined} key={wid} style={{ gridTemplateColumns: COLS }}>
+                    <div className="strip" role="listitem" data-s={cls.status} data-witness={marked ? 'true' : undefined} key={wid} style={{ gridTemplateColumns: COLS }}>
                       <div>
-                        <span className="cell-label">Situation {firstNumber + i}{inWitness.has(wid) && n > inWitness.size ? ' · smallest example' : ''}</span>
+                        <span className="cell-label">Situation {firstNumber + i}{marked ? ' · smallest example' : ''}</span>
                         <span className="world-name">{w?.label ?? 'Hidden situation'}</span>
                       </div>
-                      <div className="same">
-                        <dl className="obs-pairs">
-                          {scope.map((q) => (
-                            <div key={q} className={added.has(q) ? 'is-new' : undefined}>
-                              <dt>{label(q)}{added.has(q) && <span className="new-tag">New</span>}</dt>
-                              <dd>{formatValue(cls.observation[q])}</dd>
-                            </div>
-                          ))}
-                        </dl>
-                      </div>
                       <div className={worlds ? 'differs' : ''}>
+                        <span className="cell-label cell-label--mobile">Hidden from the agent</span>
                         {worlds ? (
                           diff.length ? diff.map((k) => (
-                            <span key={k} style={{ display: 'block' }}>
-                              <span className="cell-label">{humanKey(k)}</span>
+                            <span key={k} className="fact">
+                              <span className="fact__key">{humanKey(k)}</span>
                               <span className="cell-value">{formatValue(w?.truth[k])}</span>
                             </span>
                           )) : <span className="muted">Nothing differs</span>
@@ -148,7 +138,7 @@ export function WorldStrips({ view, finding, worlds, evidenceError, scopeChange 
                         )}
                       </div>
                       <div className="actions-cell">
-                        <span className="cell-label">Actions that work</span>
+                        <span className="cell-label cell-label--mobile">Action that works</span>
                         {acts === null ? (
                           <span className="muted">Visible to reviewers only</span>
                         ) : acts.length ? (
@@ -162,26 +152,31 @@ export function WorldStrips({ view, finding, worlds, evidenceError, scopeChange 
                 })}
               </AnimatedContent>
             </div>
+            {witness && n > witness.world_ids.length && (
+              <p className="fine group-foot">The {witness.world_ids.length} marked situations already conflict on their own.</p>
+            )}
           </section>
         );
       })}
 
       {infeasible.length > 0 && (
-        <section className="bay" aria-labelledby="bay-infeasible">
-          <div className="bay-head">
+        <section className="group" aria-labelledby="bay-infeasible">
+          <div className="group-head">
             <h3 id="bay-infeasible">Situations where no action works, even with full information</h3>
             <Status s="infeasible" />
           </div>
-          <div className="strips" role="list">
-            {infeasible.map((x) => {
-              const w = byId.get(x.world_id);
-              return (
-                <div className="strip" role="listitem" data-s="infeasible" key={x.world_id} style={{ gridTemplateColumns: '1fr 2fr' }}>
-                  <div><span className="world-name">{w?.label ?? 'Hidden situation'}</span></div>
-                  <div>{x.reason} No new data source can fix this one; it needs the fallback route.</div>
-                </div>
-              );
-            })}
+          <div className="slist">
+            <div className="strips" role="list">
+              {infeasible.map((x) => {
+                const w = byId.get(x.world_id);
+                return (
+                  <div className="strip" role="listitem" data-s="infeasible" key={x.world_id} style={{ gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 2fr)' }}>
+                    <div><span className="world-name">{w?.label ?? 'Hidden situation'}</span></div>
+                    <div>{x.reason} No new data source can fix this one; it needs the fallback route.</div>
+                  </div>
+                );
+              })}
+            </div>
           </div>
         </section>
       )}

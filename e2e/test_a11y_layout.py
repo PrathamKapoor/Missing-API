@@ -70,7 +70,7 @@ def test_reduced_motion_finding_strips(browser: Browser) -> None:
         page.goto(f"{BASE_URL}/workbench", wait_until="networkidle")
         page.get_by_label("Acting as role").select_option("service_owner")
         page.get_by_role("navigation", name="Audit steps").get_by_role(
-            "button", name=re.compile("What the agent can see")
+            "button", name=re.compile("Evidence")
         ).click()
 
         run_checker = page.get_by_role("button", name="Run the checker")
@@ -173,7 +173,7 @@ def test_contrast_and_status_chips(browser: Browser) -> None:
 
         # Status chips: each .status element contains a non-empty glyph and a word
         nav = page.get_by_role("navigation", name="Audit steps")
-        nav.get_by_role("button", name=re.compile("What the agent can see")).click()
+        nav.get_by_role("button", name=re.compile("Evidence")).click()
         page.get_by_label("Acting as role").select_option("service_owner")
         run_checker = page.get_by_role("button", name="Run the checker")
         if run_checker.count() > 0 and run_checker.is_visible():

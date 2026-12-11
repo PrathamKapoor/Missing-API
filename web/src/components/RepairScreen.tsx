@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import type { AuditView, Role } from '../api';
 import { Status } from '../ui';
 import { cheapestHeading, repairOutcome } from '../repairOutcome';
@@ -19,25 +20,109 @@ const REJECTION_TEXT: Record<string, string> = {
   over_budget: 'Outside the search budget',
 };
 
+const COLS = 'minmax(0, 2fr) minmax(0, 0.8fr) minmax(0, 1.6fr) minmax(0, 1fr)';
+
+interface Row {
+  key: string; lookup: ReactNode; detail?: ReactNode; cost: ReactNode; effect: ReactNode;
+  action?: ReactNode; tone?: 'best' | 'muted';
+}
+
+function OptionList({ rows, label }: { rows: Row[]; label: string }) {
+  return (
+    <div className="slist">
+      <div className="slist__head" style={{ gridTemplateColumns: COLS }} aria-hidden="true">
+        <div>Lookup</div><div>Cost</div><div>Verified effect</div><div>Action</div>
+      </div>
+      <ul className="olist" aria-label={label}>
+        {rows.map((r) => (
+          <li key={r.key} className="orow" data-tone={r.tone} style={{ gridTemplateColumns: COLS }}>
+            <div className="orow__lookup">
+              <span className="orow__name">{r.lookup}</span>
+              {r.detail && <span className="fine orow__detail">{r.detail}</span>}
+            </div>
+            <div><span className="cell-label cell-label--mobile">Cost</span>{r.cost}</div>
+            <div><span className="cell-label cell-label--mobile">Verified effect</span>{r.effect}</div>
+            <div className="orow__action">{r.action}</div>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 export function RepairScreen({ view, role, busy, onReveal, onRepairs, onRehearse }: Props) {
   const r = view.repair;
   const hidden = view.inventory.filter((o) => !o.in_inventory);
   const usable = view.inventory.filter((o) => o.in_inventory);
   const withdrawn = view.proposal.status === 'withdrawn' || r?.verdict === 'NOT_NEEDED';
-  const minimalKeys = new Set((r?.minimal ?? []).map((m) => m.candidates.join('+')));
   const sufficientSingles = new Set((r?.sufficient_found ?? []).filter((s) => s.candidates.length === 1).map((s) => s.candidates[0]));
   const ownerAction = role === 'service_owner';
   // The existing lookups that now settle the decision: licensed ones added to the inventory and used by the finding.
   const settledBy = view.inventory.filter((o) => o.in_inventory && o.note && view.finding?.scope.includes(o.id));
   const heading = r ? cheapestHeading(r) : null;
+  const candLabel = (id: string) => view.candidates.find((c) => c.id === id)?.label ?? id;
+  const inMinimal = new Set((r?.minimal ?? []).flatMap((m) => m.candidates));
+  const currentVerdict = r?.base_verdict ?? view.finding?.verdict;
+
+  const rows: Row[] = [];
+  rows.push({
+    key: 'existing',
+    lookup: "The airline's current tools",
+    detail: usable.map((o) => o.label).join(' · '),
+    cost: <span className="muted">In use</span>,
+    effect: currentVerdict ? <Status s={currentVerdict} /> : <span className="muted">Not checked yet</span>,
+  });
+  for (const o of hidden) {
+    rows.push({
+      key: o.id,
+      lookup: o.label,
+      detail: o.note ?? 'Licensed, but not in the agent\'s tools.',
+      cost: <span className="muted">Already licensed</span>,
+      effect: <span className="muted">Checked once added</span>,
+      action: <>
+        <button className="btn secondary small" disabled={busy || !ownerAction} onClick={() => onReveal(o.id, true)}>Add it to the agent's inventory</button>
+        {!ownerAction && <span className="fine">Service owner action</span>}
+      </>,
+    });
+  }
+  if (r && !withdrawn) {
+    r.minimal.forEach((m) => {
+      const out = repairOutcome(view, r, m);
+      rows.push({
+        key: 'min-' + m.candidates.join('+'),
+        tone: 'best',
+        lookup: <>{m.candidates.map(candLabel).join(' + ')} <span className="tag">{r.minimal.length > 1 ? 'Equally cheap' : heading?.proven ? 'Cheapest' : 'Lowest cost found'}</span></>,
+        detail: m.candidates.length > 1 ? 'Needed together; neither works alone.' : undefined,
+        cost: <span className="num">{m.cost} unit{m.cost === 1 ? '' : 's'}</span>,
+        effect: out.kind === 'verified'
+          ? <span className="verdict-change" aria-label="Verdict change with this repair"><Status s={out.before} /><span className="arrow" aria-hidden="true">→</span><Status s={out.after} /></span>
+          : <span className="verdict-change"><Status s="neutral">Awaiting verification</Status><span className="fine">{out.reason}</span></span>,
+        action: <button className="btn secondary small" disabled={busy} onClick={() => onRehearse(m.candidates)}>Rehearse this repair</button>,
+      });
+    });
+    for (const c of view.candidates) {
+      if (inMinimal.has(c.id)) continue;
+      const e = r.eligibility.find((x) => x.candidate_id === c.id);
+      rows.push({
+        key: c.id,
+        tone: e?.eligible ? undefined : 'muted',
+        lookup: c.label,
+        detail: e?.eligible ? undefined : (e?.reason || c.permission_reason),
+        cost: <span className="num">{c.cost.scalar == null ? '—' : `${c.cost.scalar} unit${c.cost.scalar === 1 ? '' : 's'}`}</span>,
+        effect: e?.eligible
+          ? (sufficientSingles.has(c.id) ? <Status s="covered">Enough on its own</Status> : <Status s="gap">Not enough on its own</Status>)
+          : <Status s="fail">{REJECTION_TEXT[e?.rejection ?? ''] ?? 'Rejected'}</Status>,
+        action: e?.eligible ? <button className="btn secondary small" disabled={busy} onClick={() => onRehearse([c.id])}>Rehearse</button> : null,
+      });
+    }
+  }
 
   return (
     <div>
       <section className="section">
-        <h2>Repairs compared</h2>
+        <h2>Repairs</h2>
         <p className="lede">
-          Existing tools come first. A new partner query is only worth proposing if nothing the airline already
-          has, or may already use, settles the decision.
+          Tools the airline already has come first. A new partner query is proposed only if nothing existing settles the decision.
         </p>
 
         {withdrawn && (
@@ -56,141 +141,66 @@ export function RepairScreen({ view, role, busy, onReveal, onRepairs, onRehearse
                 Its partner status must be current: the lookup is trusted only while it is at most {o.freshness_seconds} seconds behind Coastline.
               </p>
             ))}
-            <p style={{ marginTop: 8 }}>
-              <strong>This holds only while these approved assumptions hold:</strong>
-            </p>
-            <ul style={{ margin: '4px 0 0', paddingLeft: 18 }}>
-              {view.contract.assumptions.filter((a) => a.status === 'approved').map((a) => (
-                <li key={a.id}><span className="policy-id">{a.id}</span> {a.text}</li>
-              ))}
-            </ul>
-            {view.fixture_id.startsWith('airline') && <p className="fine" style={{ marginTop: 8 }}>
-              If the airline's view of partner bookings can lag behind the partner, the lookup alone no longer settles it.
-              The fixture airline-interline-lag shows that case.
-            </p>}
+            <details className="disclosure disclosure--inline">
+              <summary>Conditions this depends on</summary>
+              <div className="disclosure__body">
+                <ul className="rule-list">
+                  {view.contract.assumptions.filter((a) => a.status === 'approved').map((a) => (
+                    <li key={a.id}><span className="policy-id">{a.id}</span><span>{a.text}</span></li>
+                  ))}
+                </ul>
+                {view.fixture_id.startsWith('airline') && <p className="fine" style={{ marginTop: 8 }}>
+                  If the airline's view of partner bookings can lag behind the partner, the lookup alone no longer settles it.
+                  The fixture airline-interline-lag shows that case.
+                </p>}
+              </div>
+            </details>
           </div>
         )}
 
-        <div className={`option-card ${withdrawn ? 'first' : ''}`}>
-          <div>
-            <h3>Option 1: the airline's existing tools</h3>
-            <p className="fine" style={{ margin: '4px 0 8px' }}>{usable.length} lookups in the agent's inventory.</p>
-            <ul style={{ margin: 0, paddingLeft: 18 }}>
-              {usable.map((o) => <li key={o.id}>{o.label}{o.usable === false && <span className="fine"> (unusable: {o.unusable_reason})</span>}</li>)}
-            </ul>
-            {hidden.map((o) => (
-              <div key={o.id} className="notice" data-tone="info" style={{ marginTop: 12 }}>
-                <strong>Licensed but not in the agent's inventory: {o.label}.</strong>
-                {o.note && <p className="fine">{o.note}</p>}
-                <div className="btn-row" style={{ marginTop: 8 }}>
-                  <button className="btn small" disabled={busy || !ownerAction} onClick={() => onReveal(o.id, true)}>
-                    Add it to the agent's inventory
-                  </button>
-                  {!ownerAction && <span className="fine">Service owner action.</span>}
-                </div>
-              </div>
-            ))}
+        {r && !withdrawn && (
+          <div className="verdict-banner" data-s={r.verdict} style={{ marginBottom: 24 }}>
+            <Status s={r.verdict} />
+            <p className="big">{r.headline}</p>
           </div>
-          <div>{r ? <Status s={r.base_verdict} /> : view.finding ? <Status s={view.finding.verdict} /> : null}</div>
-        </div>
+        )}
+        {heading?.caveat && !withdrawn && <p className="notice" data-tone="info" style={{ marginBottom: 16 }}>{heading.caveat}</p>}
+        {r && !r.catalog_complete && !withdrawn && (
+          <p className="notice" data-tone="warn" style={{ marginBottom: 16 }}>The catalog is marked incomplete, so a cheaper query outside it may exist.</p>
+        )}
 
-        {!withdrawn && (
-          <div className="option-card" style={{ marginTop: 12 }}>
-            <div>
-              <h3>Option 2: a new query to Coastline Air</h3>
-              <p className="fine" style={{ marginTop: 4 }}>Only candidates from the authorized catalog are compared. Permission is checked before cost.</p>
-            </div>
-            <div>{r && <Status s={r.verdict} />}</div>
+        <OptionList rows={rows} label="Repair options" />
+
+        {!r && !withdrawn && (
+          <div className="btn-row" style={{ marginTop: 20 }}>
+            <button className="btn primary" onClick={onRepairs} disabled={busy}>Compare the permitted repairs</button>
           </div>
+        )}
+
+        {r && !withdrawn && (
+          <details className="disclosure disclosure--inline">
+            <summary>How the options were compared</summary>
+            <div className="disclosure__body">
+              <p className="fine">
+                Searched {r.search.subsets_evaluated} of {r.search.subsets_total} combinations of {r.search.eligible_candidates} permitted candidates
+                {r.search.complete ? ' (complete search)' : ' (search stopped at the budget)'}.
+                {' '}Cheapest status: {r.optimality === 'verified' ? 'verified among the authorized candidates tested' : r.optimality === 'unresolved' ? 'unresolved' : 'not applicable'}.
+                {' '}Costs are owner-declared, fictional units.
+              </p>
+              {r.forbidden_would_suffice.length > 0 && (
+                <p className="fine">
+                  For the record: {r.forbidden_would_suffice.map((s) => s.map(candLabel).join(' + ')).join('; ')} would also settle it, but cannot be selected.
+                </p>
+              )}
+              <ul className="rule-list">
+                {view.candidates.map((c) => (
+                  <li key={c.id}><span className="policy-id">{c.cost.fields_disclosed} field{c.cost.fields_disclosed === 1 ? '' : 's'}</span><span><strong>{c.label}</strong><br /><span className="digest">{c.derivation}</span></span></li>
+                ))}
+              </ul>
+            </div>
+          </details>
         )}
       </section>
-
-      {withdrawn ? null : !r ? (
-        <section className="section">
-          <button className="btn" onClick={onRepairs} disabled={busy}>Compare the permitted repairs</button>
-        </section>
-      ) : (
-        <>
-          <section className="section">
-            <div className="verdict-banner" data-s={r.verdict}>
-              <Status s={r.verdict} />
-              <div>
-                <p className="big">{r.headline}</p>
-                <p className="fine" style={{ marginTop: 8 }}>
-                  Searched {r.search.subsets_evaluated} of {r.search.subsets_total} combinations of {r.search.eligible_candidates} permitted candidates
-                  {r.search.complete ? ' (complete search)' : ' (search stopped at the budget)'}.
-                  {' '}Cheapest status: {r.optimality === 'verified' ? 'verified among the authorized candidates tested' : r.optimality === 'unresolved' ? 'unresolved' : 'not applicable'}.
-                  {!r.catalog_complete && ' The catalog is marked incomplete, so a cheaper query outside it may exist.'}
-                </p>
-              </div>
-            </div>
-          </section>
-
-          {r.minimal.length > 0 && (
-            <section className="section">
-              <h3 style={{ marginBottom: 8 }}>{heading?.title}</h3>
-              {heading?.caveat && <p className="fine" style={{ marginBottom: 8 }}>{heading.caveat}</p>}
-              <div className="stack">
-                {r.minimal.map((m) => {
-                  const out = repairOutcome(view, r, m);
-                  return (
-                  <div className="option-card first" key={m.candidates.join('+')}>
-                    <div>
-                      <strong>{m.candidates.map((id) => view.candidates.find((c) => c.id === id)?.label ?? id).join(' + ')}</strong>
-                      <p className="fine">Cost {m.cost} units (owner-declared, fictional). {m.candidates.length > 1 ? 'Needed together; neither works alone.' : ''}</p>
-                      {out.kind === 'verified' ? (
-                        <div className="verdict-change" aria-label="Verdict change with this repair">
-                          <span>Changes the verdict:</span>
-                          <Status s={out.before} /><span className="arrow" aria-hidden="true">→</span><Status s={out.after} />
-                          <span>{out.note}</span>
-                        </div>
-                      ) : (
-                        <div className="verdict-change"><Status s="neutral">Awaiting verification</Status><span>{out.reason}</span></div>
-                      )}
-                    </div>
-                    <button className="btn small" disabled={busy} onClick={() => onRehearse(m.candidates)}>Rehearse this repair</button>
-                  </div>
-                  );
-                })}
-              </div>
-            </section>
-          )}
-
-          <section className="section">
-            <h3 style={{ marginBottom: 8 }}>Every candidate and why it was kept or rejected</h3>
-            <p className="scroll-cue" aria-hidden="true">Scroll the table sideways for every column →</p>
-            <div className="table-wrap panel" style={{ padding: 0 }} tabIndex={0} role="region" aria-label="Candidate queries">
-              <table className="data">
-                <thead><tr><th>Candidate query</th><th>Cost</th><th>Fields shared</th><th>Decision</th><th>Alone</th><th></th></tr></thead>
-                <tbody>
-                  {view.candidates.map((c) => {
-                    const e = r.eligibility.find((x) => x.candidate_id === c.id);
-                    const best = [...minimalKeys].some((k) => k.split('+').includes(c.id));
-                    return (
-                      <tr key={c.id} data-best={best}>
-                        <td><strong>{c.label}</strong><br /><span className="fine">{c.derivation}</span></td>
-                        <td className="num">{c.cost.scalar ?? '—'}</td>
-                        <td className="num">{c.cost.fields_disclosed}</td>
-                        <td>
-                          {e?.eligible ? <Status s="ok">Permitted</Status> : <Status s="fail">{REJECTION_TEXT[e?.rejection ?? ''] ?? 'Rejected'}</Status>}
-                          <br /><span className="fine">{e?.reason || c.permission_reason}</span>
-                        </td>
-                        <td>{e?.eligible ? (sufficientSingles.has(c.id) ? <Status s="covered">Sufficient</Status> : <Status s="gap">Not enough</Status>) : <span className="fine">Not tested</span>}</td>
-                        <td>{e?.eligible && <button className="btn secondary small" disabled={busy} onClick={() => onRehearse([c.id])}>Rehearse</button>}</td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-            {r.forbidden_would_suffice.length > 0 && (
-              <p className="fine" style={{ marginTop: 8 }}>
-                For the record: {r.forbidden_would_suffice.map((s) => s.map((id) => view.candidates.find((c) => c.id === id)?.label ?? id).join(' + ')).join('; ')} would also settle it, but cannot be selected.
-              </p>
-            )}
-          </section>
-        </>
-      )}
 
       {withdrawn && hidden.length === 0 && (
         <section className="section">

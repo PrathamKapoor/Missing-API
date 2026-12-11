@@ -21,36 +21,45 @@ export function FindingScreen({ view, worlds, evidenceError, busy, onVerify, sco
   if (!f) {
     return (
       <div className="section">
-        <h2>What the agent can see</h2>
+        <h2>What the agent could see</h2>
         <p className="lede">No finding yet. The checker runs during the investigation, or you can run it directly on the frozen model.</p>
         <button className="btn" onClick={onVerify} disabled={busy}>Run the checker</button>
       </div>
     );
   }
   const gapCount = f.classes.filter((c) => c.status === 'gap').length;
+  const disagrees = f.cross_check.agrees === false;
   return (
     <div>
       <section className="section">
-        <h2>What the agent can see</h2>
+        <h2>What the agent could see</h2>
         <p className="lede">
-          Each strip is one situation the reviewers consider possible. Strips in the same bay look identical
-          through every lookup the agent is allowed to use. If no single action works for every strip in a bay,
-          no agent could get it right every time: the information is missing.
+          Situations in one group look the same to the agent. If they need different actions, no agent could choose
+          correctly every time.
         </p>
         <div className="verdict-banner" data-s={f.verdict}>
           <Status s={f.verdict} />
-          <div>
-            <p className="big">{f.headline}</p>
-            <p className="fine" style={{ marginTop: 8 }}>
+          <p className="big">{f.headline}</p>
+        </div>
+        {disagrees && (
+          <p className="notice" data-tone="warn" style={{ marginTop: 12 }}>
+            <Status s="unknown">Checks disagree</Status> The independent cross-check disagrees, so the verdict is held as Unknown.
+          </p>
+        )}
+        <details className="disclosure disclosure--inline">
+          <summary>How this was checked</summary>
+          <div className="disclosure__body">
+            <p className="fine">
               {plural(f.worlds_considered, 'situation')} checked. The agent can tell {plural(f.classes.length, 'group')} apart;
               {' '}{gapCount} of them {gapCount === 1 ? 'has' : 'have'} no action that works throughout. Lookups in scope: {f.scope.map((q) => obsLabel(q, view.inventory, view.candidates)).join('; ')}.
             </p>
             <p className="fine">
-              Independent cross-check ({f.cross_check.engine}): {f.cross_check.agrees === true ? 'agrees' : f.cross_check.agrees === false ? 'DISAGREES, so the verdict is held as Unknown' : 'not run'}.
+              Independent cross-check ({f.cross_check.engine}): {f.cross_check.agrees === true ? 'agrees' : disagrees ? 'disagrees' : 'not run'}.
               {f.witnesses.length > 0 && f.witnesses[0].world_ids.length > 0 && ` Smallest example: ${plural(f.witnesses[0].world_ids.length, 'situation')} (${f.witnesses[0].minimality === 'inclusion_minimal' ? 'no smaller subset still conflicts' : 'minimality not verified'}).`}
+              {' '}Model <span className="digest">{f.model_digest.slice(0, 12)}</span>.
             </p>
           </div>
-        </div>
+        </details>
       </section>
 
       {f.unknowns.length > 0 && (

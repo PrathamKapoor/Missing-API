@@ -36,14 +36,15 @@ export function repairOutcome(view: AuditView, r: RepairReport, m: SubsetResult)
 }
 
 /** "Cheapest" is only claimed when the search finished and optimality was verified. */
-export function cheapestHeading(r: RepairReport): { title: string; caveat: string | null } {
+export function cheapestHeading(r: RepairReport): { title: string; caveat: string | null; proven: boolean } {
   const n = r.minimal.length;
   const proven = r.optimality === 'verified' && r.search.complete;
-  if (proven) return { title: n > 1 ? `${n} equally cheap repairs` : 'Cheapest sufficient repair', caveat: null };
+  if (proven) return { title: n > 1 ? `${n} equally cheap repairs` : 'Cheapest sufficient repair', caveat: null, proven };
   return {
     title: n > 1 ? `${n} lowest-cost repairs found` : 'Lowest-cost sufficient repair found',
     caveat: r.search.complete
       ? 'Optimality is unresolved, so this is not called the cheapest.'
       : 'The search stopped at its budget, so a cheaper repair may exist.',
+    proven,
   };
 }

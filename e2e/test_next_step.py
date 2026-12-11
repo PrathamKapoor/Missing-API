@@ -17,6 +17,17 @@ def test_next_step_button_names_its_action(browser: Browser) -> None:
     try:
         page.goto(f"{BASE_URL}/workbench#case", wait_until="networkidle")
         role = page.get_by_label("Acting as role")
+        role.select_option("investigator")
+        # The entry screen states the decision and offers its action once, without a separate next-step bar.
+        main = page.locator("main")
+        expect(main.get_by_role("heading", level=1)).to_have_text("Who gets the last seat on NV 417?")
+        expect(main).to_contain_text("Both passengers need a flight departing before 18:00.")
+        expect(page.get_by_role("region", name="Next step")).to_have_count(0)
+        expect(main.get_by_role("button", name=re.compile("investigation"))).to_have_count(1)
+        expect(main.get_by_role("button", name=re.compile("investigation"))).to_have_accessible_name("Start investigation")
+
+        nav = page.get_by_role("navigation", name="Audit steps")
+        nav.get_by_role("button", name=re.compile("Investigation")).click()
         bar = page.get_by_role("region", name="Next step")
         button = bar.get_by_role("button")
 
@@ -26,8 +37,7 @@ def test_next_step_button_names_its_action(browser: Browser) -> None:
             expect(bar.get_by_role("button", name="Approve this bundle")).to_have_count(0)
 
         # A run: as investigator the button starts the investigation, which pauses on the partner question.
-        role.select_option("investigator")
-        expect_label("Run the investigation")
+        expect_label("Start investigation")
         button.click()
         expect(page.get_by_role("region", name="Open question for an owner")).to_be_visible(timeout=30000)
 
@@ -43,7 +53,7 @@ def test_next_step_button_names_its_action(browser: Browser) -> None:
         expect_label("Act as investigator")
         button.click()
         expect(role).to_have_value("investigator")
-        expect_label("Resume the investigation")
+        expect_label("Continue investigation")
         button.click()
         expect(bar).to_contain_text("Approve the change request", timeout=30000)
 
@@ -56,7 +66,7 @@ def test_next_step_button_names_its_action(browser: Browser) -> None:
         expect(button).to_have_count(0)
 
         # From another screen, the same step opens the approval screen and says so.
-        page.get_by_role("navigation", name="Audit steps").get_by_role("button", name=re.compile("Repairs compared")).click()
+        page.get_by_role("navigation", name="Audit steps").get_by_role("button", name=re.compile("Repairs")).click()
         expect_label("Review change request")
         button.click()
         expect(page).to_have_url(re.compile(r"#approval$"))

@@ -42,7 +42,7 @@ export function nextStepCta(next: NextAction, role: Role, view: AuditView): Next
   if (needs) return { kind: 'switch-role', label: `Act as ${SHORT_ROLE[needs]}`, stage, role: needs };
   if (/investigat|resume/.test(next.id)) {
     const started = view.timeline.some((t) => t.kind.includes('agent') || t.kind.includes('tool'));
-    return { kind: 'run', runs: 'investigate', stage: 'investigation', label: started ? 'Resume the investigation' : 'Run the investigation' };
+    return { kind: 'run', runs: 'investigate', stage: 'investigation', label: started ? 'Continue investigation' : 'Start investigation' };
   }
   if (/repair|compare/.test(next.id) && !view.repair) return { kind: 'run', runs: 'repairs', stage: 'repairs', label: 'Compare the repairs' };
   if (/rehears/.test(next.id) && view.repair?.minimal?.[0]) return { kind: 'run', runs: 'rehearse', stage: 'approval', label: 'Rehearse the cheapest repair' };

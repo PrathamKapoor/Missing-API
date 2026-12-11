@@ -26,14 +26,13 @@ export function InvestigationScreen({ view, role, busy, onInvestigate, onAnswer,
   return (
     <div>
       <section className="section">
-        <h2>Agent investigation</h2>
+        <h2>Investigation</h2>
         <p className="lede">
-          The investigator works through the airline's tool inventory, asks the owners about unclear meanings,
-          runs the checker and proposes only queries from the authorized catalog. It cannot certify a result or
-          grant itself access.
+          The agent replays the decision with the airline's tools, asks an owner when a term is unclear, and may only
+          propose approved partner queries.
         </p>
         <div className="btn-row" style={{ marginBottom: 24 }}>
-          <button className="btn" onClick={onInvestigate} disabled={busy || role !== 'investigator' || open.length > 0}>
+          <button className="btn secondary" onClick={onInvestigate} disabled={busy || role !== 'investigator' || open.length > 0}>
             {view.timeline.some((t) => t.kind.includes('agent') || t.kind.includes('tool')) ? 'Continue from the last checkpoint' : 'Run the investigation'}
           </button>
           <span className="fine">Running as: {MODE_TEXT[view.mode] ?? view.mode}. {view.mode_detail}</span>
@@ -49,6 +48,8 @@ export function InvestigationScreen({ view, role, busy, onInvestigate, onAnswer,
         {view.timeline.length === 0 ? (
           <div className="panel"><p className="muted">No steps yet. Run the investigation to see each tool call, its source and its result.</p></div>
         ) : (
+          <>
+          <p className="fine timeline-count">{view.timeline.length} step{view.timeline.length === 1 ? '' : 's'} recorded</p>
           <ol className="timeline" aria-label="Investigation steps">
             {view.timeline.map((t) => (
               <li key={t.seq} data-kind={t.kind}>
@@ -68,6 +69,7 @@ export function InvestigationScreen({ view, role, busy, onInvestigate, onAnswer,
               </li>
             ))}
           </ol>
+          </>
         )}
       </section>
 

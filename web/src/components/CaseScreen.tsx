@@ -1,11 +1,11 @@
 import type { AuditView } from '../api';
 import { Status, capital } from '../ui';
 
+export interface CaseAction { label: string; onClick: () => void; disabled: boolean; note?: string }
+
 interface Props {
   view: AuditView;
-  onInvestigate: () => void;
-  busy: boolean;
-  canInvestigate: boolean;
+  action: CaseAction | null;
 }
 
 function personFrom(label: string): string {
@@ -13,91 +13,100 @@ function personFrom(label: string): string {
   return m ? m[1] : label;
 }
 
-function initials(name: string): string {
-  return name.split(/\s+/).map((p) => p[0]).join('').slice(0, 2).toUpperCase();
+/** The screen's lines come from the fixture: flight from the contract title, time from its deadline. */
+function caseLines(view: AuditView) {
+  const c = view.contract;
+  const flight = c.title.match(/\b[A-Z]{2}\s?\d{2,4}\b/)?.[0] ?? null;
+  const time = (c.deadline.match(/\b\d{1,2}:\d{2}\b/) ?? c.objective.match(/\b\d{1,2}:\d{2}\b/))?.[0] ?? null;
+  const people = c.actions.map((a) => personFrom(a.label));
+  const question = c.title ? `Who gets the ${c.title.charAt(0).toLowerCase()}${c.title.slice(1)}?` : c.question;
+  const constraint = time
+    ? `${people.length === 2 ? 'Both passengers need' : 'Every passenger needs'} a flight departing before ${time}.`
+    : c.objective;
+  return { flight, people, question, constraint };
 }
 
-export function CaseScreen({ view, onInvestigate, busy, canInvestigate }: Props) {
+export function CaseScreen({ view, action }: Props) {
   const c = view.contract;
-  const started = view.timeline.some((t) => t.kind.startsWith('tool') || t.kind === 'investigating');
+  const { flight, people, question, constraint } = caseLines(view);
+  const pending = c.assumptions.filter((a) => a.status !== 'approved');
+  const contractOpen = c.success_criteria !== 'approved';
+
   return (
-    <div>
-      <div className="case-hero">
-        <p className="synthetic-note">Synthetic case. The airline, partner, passengers and policy are fictional.</p>
-        <h1>{c.question}</h1>
-        <p className="question-meta">Goal set by the owner: {c.objective.charAt(0).toLowerCase() + c.objective.slice(1)}</p>
-      </div>
+    <div className="case">
+      <p className="eyebrow">{[flight, view.synthetic ? 'Fictional case' : null].filter(Boolean).join(' · ')}</p>
+      <h1>{question}</h1>
+      <p className="case-constraint">{constraint}</p>
 
-      <section className="section" aria-labelledby="options-h">
-        <h2 id="options-h" className="visually-hidden">The possible decisions</h2>
-        <div className="passengers">
-          {c.actions.map((a) => {
-            const who = personFrom(a.label);
-            return (
-              <div className="pax" key={a.id}>
-                <div className="initials" aria-hidden="true">{initials(who)}</div>
-                <div>
-                  <span className="who">{who}</span>
-                  <span className="what">{a.label}</span>
-                </div>
-              </div>
-            );
-          })}
+      <dl className="case-facts">
+        <div>
+          <dt>Passengers</dt>
+          <dd>{people.join(' · ')}</dd>
         </div>
-        <p className="muted">
-          The agent made one of these choices and got it wrong. Before anyone builds a new data feed, the audit asks
-          a prior question: could anyone have chosen correctly with the information the agent is allowed to see?
+      </dl>
+
+      <p className="case-why">Could the agent have chosen correctly with the information it had?</p>
+
+      {contractOpen && (
+        <p className="notice" data-tone="warn">
+          <Status s="unknown">Blocked</Status> The owner has not approved what counts as success, so no verdict can be final.
         </p>
-        <div className="btn-row" style={{ marginTop: 20 }}>
-          <button className="btn secondary" onClick={onInvestigate} disabled={busy || !canInvestigate}>
-            {started ? 'Continue the investigation' : 'Investigate this decision'}
+      )}
+
+      {action && (
+        <div className="case-action">
+          <button className="btn primary" onClick={action.onClick} disabled={action.disabled}>
+            {action.label}<span aria-hidden="true" className="arrow">→</span>
           </button>
-          {!canInvestigate && <span className="fine">Switch the role to investigator to start the agent.</span>}
+          {action.note && <span className="fine">{action.note}</span>}
         </div>
-      </section>
+      )}
 
-      <div className="cols-2 section">
-        <section className="panel" aria-labelledby="policy-h">
-          <h3 id="policy-h" style={{ marginBottom: 8 }}>The policy the agent must follow</h3>
-          <ul className="policy-list">
-            {c.policy.map((p) => (
-              <li key={p.id}>
-                <span className="policy-id">{p.id}</span>
-                <span>{p.text}{p.kind === 'fallback' && <span className="fine"> (fallback route)</span>}</span>
-              </li>
-            ))}
-          </ul>
-        </section>
-        <section className="panel" aria-labelledby="contract-h">
-          <h3 id="contract-h" style={{ marginBottom: 12 }}>Decision contract</h3>
-          <dl className="kv">
-            <dt>Owner</dt><dd>{c.owner}</dd>
-            <dt>Deadline</dt><dd>{c.deadline}</dd>
-            <dt>Fallback</dt><dd>{c.fallback}</dd>
-            <dt>Success rule</dt>
-            <dd>{c.success_criteria === 'approved' ? <Status s="ok">Approved by owner</Status> : <Status s="unknown">Ambiguous</Status>}</dd>
-            <dt>Revision</dt><dd>{c.contract_id} · {c.revision}</dd>
-          </dl>
-        </section>
+      <div className="disclosures">
+        <details className="disclosure">
+          <summary>Rebooking rules</summary>
+          <div className="disclosure__body">
+            <ul className="rule-list">
+              {c.policy.map((p) => (
+                <li key={p.id}>
+                  <span className="policy-id">{p.id}</span>
+                  <span>{p.text}{p.kind === 'fallback' && <span className="fine"> Fallback route.</span>}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </details>
+        <details className="disclosure">
+          <summary>
+            Decision details
+            {pending.length > 0 && <span className="disclosure__flag">{pending.length} assumption{pending.length === 1 ? '' : 's'} awaiting review</span>}
+          </summary>
+          <div className="disclosure__body">
+            <dl className="kv">
+              <dt>Goal</dt><dd>{c.objective}</dd>
+              <dt>Owner</dt><dd>{c.owner}</dd>
+              <dt>Deadline</dt><dd>{c.deadline}</dd>
+              <dt>Fallback</dt><dd>{c.fallback}</dd>
+              <dt>Success rule</dt>
+              <dd>{c.success_criteria === 'approved' ? 'Approved by the owner' : 'Not yet approved'}</dd>
+              <dt>Contract</dt><dd className="digest">{c.contract_id} · revision {c.revision}</dd>
+            </dl>
+            <h4 className="disclosure__sub">Assumptions the result depends on</h4>
+            <ul className="rule-list">
+              {c.assumptions.map((a) => (
+                <li key={a.id}>
+                  <span className="policy-id">{a.id}</span>
+                  <span>
+                    {a.text}{' '}
+                    <span className="fine">Owner: {capital(a.owner_role.replace('_', ' '))}.</span>{' '}
+                    {a.status === 'approved' ? <Status s="ok">Approved</Status> : a.status === 'unresolved' ? <Status s="unknown">Needs review</Status> : <Status s="fail">Rejected</Status>}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </details>
       </div>
-
-      <section className="section" aria-labelledby="assume-h">
-        <h3 id="assume-h" style={{ marginBottom: 8 }}>Assumptions the result depends on</h3>
-        <div className="panel">
-          <ul className="policy-list">
-            {c.assumptions.map((a) => (
-              <li key={a.id}>
-                <span className="policy-id">{a.id}</span>
-                <span>
-                  {a.text}{' '}
-                  <span className="fine">Owner: {capital(a.owner_role.replace('_', ' '))}. </span>
-                  {a.status === 'approved' ? <Status s="ok">Approved</Status> : a.status === 'unresolved' ? <Status s="unknown">Needs review</Status> : <Status s="fail">Rejected</Status>}
-                </span>
-              </li>
-            ))}
-          </ul>
-        </div>
-      </section>
     </div>
   );
 }
