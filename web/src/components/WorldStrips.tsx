@@ -7,9 +7,26 @@ interface Props {
   finding: Finding;
   worlds: EvidenceWorld[] | null; // null: the current role may not see restricted facts
   evidenceError?: string | null;
+  scopeChange?: ScopeChange | null;
 }
 
 /** Lookups the finding gained or lost since the previous check of the same audit. */
+export interface ScopeChange { added: string[]; removed: string[] }
+
+function EvidenceChange({ change, label }: { change: ScopeChange; label: (id: string) => string }) {
+  const names = (ids: string[]) => ids.map(label).join(', ');
+  return (
+    <AnimatedContent trigger="mount" distance={12} duration={0.45} ease="power2.out" className="evidence-change" role="status">
+      <span className="kicker">Evidence changed</span>
+      <span>
+        {change.added.length > 0 && <>Added to the agent's inventory: <strong>{names(change.added)}</strong>. </>}
+        {change.removed.length > 0 && <>Removed from the agent's inventory: <strong>{names(change.removed)}</strong>. </>}
+        Every situation below was checked again{change.added.length > 0 ? '; the new lookup is marked in each row' : ''}.
+      </span>
+    </AnimatedContent>
+  );
+}
+
 const COLS = 'minmax(170px, 1.1fr) minmax(200px, 1.4fr) minmax(170px, 1fr) minmax(170px, 1fr)';
 
 /** Truth keys whose values differ between the worlds of one class. Object values are left to the details view. */
@@ -22,14 +39,18 @@ function differingKeys(ws: EvidenceWorld[]): string[] {
   });
 }
 
-export function WorldStrips({ view, finding, worlds, evidenceError }: Props) {
+export function WorldStrips({ view, finding, worlds, evidenceError, scopeChange }: Props) {
   const byId = new Map((worlds ?? []).map((w) => [w.id, w]));
   const scope = finding.scope;
   const groups = finding.classes.map((c) => ({ kind: c.status, cls: c }));
   const infeasible = finding.infeasible;
 
+  const added = new Set(scopeChange?.added ?? []);
+  const label = (q: string) => obsLabel(q, view.inventory, view.candidates);
+  const changed = scopeChange && (scopeChange.added.length > 0 || scopeChange.removed.length > 0);
   return (
     <div>
+      {changed && <EvidenceChange change={scopeChange} label={label} />}
       {groups.map(({ cls }, gi) => {
         // Situations are numbered across every group, so each one keeps a distinct number.
         const firstNumber = groups.slice(0, gi).reduce((n, g) => n + g.cls.world_ids.length, 0) + 1;
@@ -107,8 +128,8 @@ export function WorldStrips({ view, finding, worlds, evidenceError }: Props) {
                       <div className="same">
                         <dl className="obs-pairs">
                           {scope.map((q) => (
-                            <div key={q}>
-                              <dt>{obsLabel(q, view.inventory, view.candidates)}</dt>
+                            <div key={q} className={added.has(q) ? 'is-new' : undefined}>
+                              <dt>{label(q)}{added.has(q) && <span className="new-tag">New</span>}</dt>
                               <dd>{formatValue(cls.observation[q])}</dd>
                             </div>
                           ))}

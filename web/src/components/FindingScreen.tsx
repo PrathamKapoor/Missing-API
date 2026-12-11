@@ -1,6 +1,7 @@
 import type { AuditView, EvidenceWorld } from '../api';
 import { Status, obsLabel } from '../ui';
 import { WorldStrips } from './WorldStrips';
+import type { ScopeChange } from './WorldStrips';
 
 interface Props {
   view: AuditView;
@@ -8,13 +9,14 @@ interface Props {
   evidenceError: string | null;
   busy: boolean;
   onVerify: () => void;
+  scopeChange?: ScopeChange | null;
 }
 
 function plural(n: number, word: string): string {
   return `${n} ${word}${n === 1 ? '' : 's'}`;
 }
 
-export function FindingScreen({ view, worlds, evidenceError, busy, onVerify }: Props) {
+export function FindingScreen({ view, worlds, evidenceError, busy, onVerify, scopeChange }: Props) {
   const f = view.finding;
   if (!f) {
     return (
@@ -67,7 +69,7 @@ export function FindingScreen({ view, worlds, evidenceError, busy, onVerify }: P
       )}
 
       <section className="section" aria-label="Situations side by side">
-        <WorldStrips view={view} finding={f} worlds={worlds} evidenceError={evidenceError} />
+        <WorldStrips view={view} finding={f} worlds={worlds} evidenceError={evidenceError} scopeChange={scopeChange ?? null} />
       </section>
     </div>
   );

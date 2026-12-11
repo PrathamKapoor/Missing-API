@@ -3,6 +3,7 @@ import { ApiError, api } from './api';
 import type { AuditView, EvidenceWorld, Health, Report, Role, Session } from './api';
 import { ROLE_LABEL, ROLE_PRINCIPAL, MODE_TEXT, Status } from './ui';
 import { Logo } from './brand/Logo';
+import type { ScopeChange } from './components/WorldStrips';
 import { Ribbons } from './landing/Ribbons';
 import { CaseScreen } from './components/CaseScreen';
 import { InvestigationScreen } from './components/InvestigationScreen';
@@ -148,6 +149,22 @@ export default function App() {
 
   useEffect(() => { setReport(null); setReportError(null); }, [view?.revision, view?.state]);
 
+  // Which lookups the finding gained or lost since the last check of this audit, so the evidence view can show what
+  // changed. Tracked during render (no effect); a different audit or a demo reset starts with no change.
+  const [scopeTrack, setScopeTrack] = useState<{ auditId: string; scope: string[]; change: ScopeChange | null } | null>(null);
+  if (view?.finding) {
+    const scope = view.finding.scope;
+    if (!scopeTrack || scopeTrack.auditId !== view.audit_id) {
+      setScopeTrack({ auditId: view.audit_id, scope, change: null });
+    } else if (scopeTrack.scope.join('|') !== scope.join('|')) {
+      const prev = scopeTrack.scope;
+      setScopeTrack({ auditId: view.audit_id, scope, change: {
+        added: scope.filter((q) => !prev.includes(q)),
+        removed: prev.filter((q) => !scope.includes(q)),
+      } });
+    }
+  }
+  const scopeChange = view && scopeTrack?.auditId === view.audit_id ? scopeTrack.change : null;
 
   const run = useCallback(async (label: string, fn: () => Promise<unknown>, after?: (v: AuditView | null) => void) => {
     setBusy(true);
@@ -171,6 +188,7 @@ export default function App() {
   useEffect(() => { if (!toast) return; const t = window.setTimeout(() => setToast(null), 6000); return () => window.clearTimeout(t); }, [toast]);
 
   const resetDemo = () => run('Demo case reset', async () => {
+    setScopeTrack(null);
     const v = await api.resetDemo(session);
     localStorage.setItem('ma.audit', v.audit_id);
     setView(v);
@@ -318,7 +336,8 @@ export default function App() {
             })()}
             {stage === 'case' && <CaseScreen view={view} busy={busy} canInvestigate={role === 'investigator'} onInvestigate={handlers.investigate} />}
             {stage === 'investigation' && <InvestigationScreen view={view} role={role} busy={busy} onInvestigate={handlers.investigate} onAnswer={handlers.answer} onFault={handlers.fault} />}
-            {stage === 'finding' && <FindingScreen view={view} worlds={worlds} evidenceError={evidenceError} busy={busy} onVerify={handlers.verify} />}
+            {stage === 'finding' && <FindingScreen view={view} worlds={worlds} evidenceError={evidenceError} busy={busy} onVerify={handlers.verify}
+              scopeChange={scopeChange} />}
             {stage === 'repairs' && <RepairScreen view={view} role={role} busy={busy} onReveal={handlers.reveal} onRepairs={handlers.repairs} onRehearse={handlers.rehearse} />}
             {stage === 'approval' && <ApprovalScreen view={view} worlds={worlds} role={role} busy={busy} onApprove={handlers.approve} onRelease={handlers.release} onRehearse={handlers.rehearse} />}
             {stage === 'report' && <ReportScreen session={session} view={view} report={report} reportError={reportError} onLoad={handlers.loadReport} busy={busy} />}
