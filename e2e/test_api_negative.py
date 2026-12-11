@@ -4,7 +4,9 @@ Skips cleanly if the MissingAPI server is not running.
 """
 from __future__ import annotations
 
+import time
 import uuid
+
 import httpx
 import pytest
 
@@ -114,43 +116,48 @@ def test_duplicate_audit_creation_idempotency(client: httpx.Client) -> None:
     assert r1.json()["audit_id"] == r2.json()["audit_id"]
 
 
+def _wait_for_run(client: httpx.Client, aid: str) -> dict:
+    deadline = time.monotonic() + 60
+    while time.monotonic() < deadline:
+        view = client.get(f"/audits/{aid}", headers=_headers("investigator")).json()
+        if view["run"]["status"] != "running":
+            return view
+        time.sleep(0.2)
+    pytest.fail("Investigation did not finish or pause within 60 s")
+
+
+def _approve(client: httpx.Client, aid: str, digest: str, role: str) -> None:
+    resp = client.post(f"/audits/{aid}/approvals", headers=_headers(role, f"qa-{role}"),
+                       json={"decision": "approve", "bundle_digest": digest, "note": "duplicate-release test"})
+    assert resp.status_code == 200, resp.text
+
+
 def test_duplicate_release_returns_same_receipt(client: httpx.Client) -> None:
-    audit = _create_audit(client)
-    aid = audit["audit_id"]
+    """Build its own releasable audit: recorded investigation, the partner's answer, the resumed run's passing
+    rehearsal and both current approvals. Then release twice with one key and expect one receipt."""
+    aid = _create_audit(client)["audit_id"]
+    start = client.post(f"/audits/{aid}/investigate", headers=_headers("investigator"), json={"mode": "replay"})
+    assert start.status_code == 202, start.text
+    paused = _wait_for_run(client, aid)
+    assert paused["run"]["status"] == "paused", paused["run"]
+    question = next(c for c in paused["clarifications"] if c["status"] == "open")
+    answer = client.post(f"/audits/{aid}/clarifications/{question['id']}/answer",
+                         headers=_headers("partner_steward", "qa-partner"), json={"answer": "Confirmed"})
+    assert answer.status_code == 200, answer.text
+    resume = client.post(f"/audits/{aid}/investigate", headers=_headers("investigator"), json={"mode": "replay"})
+    assert resume.status_code == 202, resume.text
+    ready = _wait_for_run(client, aid)
+    assert ready["state"] == "awaiting_release_approval", ready["state"]
+    assert ready["rehearsal"] and ready["rehearsal"]["passed"]
 
-    # Stage a valid candidate, approve by both required roles, then release twice
-    client.post(f"/audits/{aid}/verify", headers=_headers("investigator"))
-    client.post(
-        f"/audits/{aid}/candidates",
-        headers=_headers("investigator"),
-        json={"candidate_ids": ["cq_backup_confirmed"]},
-    )
-    latest = client.get(f"/audits/{aid}", headers=_headers("investigator")).json()
-    digest = latest["bundle_digest"]
-
-    client.post(
-        f"/audits/{aid}/approvals",
-        headers=_headers("service_owner"),
-        json={"decision": "approve", "bundle_digest": digest, "note": "ok"},
-    )
-    client.post(
-        f"/audits/{aid}/approvals",
-        headers=_headers("partner_steward"),
-        json={"decision": "approve", "bundle_digest": digest, "note": "ok"},
-    )
-
-    rel_key = f"rel-{uuid.uuid4()}"
-    r1 = client.post(
-        f"/audits/{aid}/release",
-        headers=_headers("service_owner"),
-        json={"idempotency_key": rel_key},
-    )
-    if r1.status_code != 200:
-        pytest.skip(f"Release precondition not met in current server state: {r1.status_code} {r1.text}")
-    r2 = client.post(
-        f"/audits/{aid}/release",
-        headers=_headers("service_owner"),
-        json={"idempotency_key": rel_key},
-    )
-    assert r2.status_code == 200
-    assert r1.json()["receipt_id"] == r2.json()["receipt_id"]
+    _approve(client, aid, ready["bundle_digest"], "service_owner")
+    _approve(client, aid, ready["bundle_digest"], "partner_steward")
+    key = f"rel-{uuid.uuid4()}"
+    first = client.post(f"/audits/{aid}/release", headers=_headers("service_owner"), json={"idempotency_key": key})
+    assert first.status_code == 200, first.text
+    again = client.post(f"/audits/{aid}/release", headers=_headers("service_owner"), json={"idempotency_key": key})
+    assert again.status_code == 200, again.text
+    assert again.json()["receipt_id"] == first.json()["receipt_id"]
+    assert again.json() == first.json()
+    final = client.get(f"/audits/{aid}", headers=_headers("investigator")).json()
+    assert final["state"] == "released"
