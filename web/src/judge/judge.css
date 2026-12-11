@@ -1,0 +1,93 @@
+/* The judge walkthrough. Built on the workbench (.wb) tokens and components; only its own layout lives here. */
+
+.wb.jw .jw-main { max-width: 880px; margin: 0 auto; padding: 40px 16px 80px; outline: none; }
+.wb.jw h1 { max-width: 22ch; margin: 16px 0 12px; }
+.wb.jw h2 { font-size: 28px; margin-bottom: 12px; outline: none; scroll-margin-top: calc(var(--ma-bar-height) + 24px); }
+.wb.jw h3 { font-size: 17px; font-weight: 600; line-height: 1.35; margin: 4px 0 12px; }
+
+.wb.jw .jw-step { position: relative; margin-bottom: 64px; }
+.wb.jw .jw-step > * + * { margin-top: 16px; }
+.wb.jw .jw-step > .lede { margin-bottom: 0; max-width: 64ch; }
+.wb.jw .jw-n {
+  display: inline-grid; place-items: center; width: 28px; height: 28px; margin-bottom: 12px; border-radius: 50%;
+  border: 1px solid var(--ma-red); color: var(--ma-ink); font-family: var(--ma-mono); font-size: 12px;
+}
+
+/* who did what */
+.wb.jw .jw-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-bottom: 20px; }
+.wb.jw .jw-src {
+  display: inline-flex; align-items: center; gap: 4px; padding: 1px 8px; border-radius: 999px; white-space: nowrap;
+  font-family: var(--ma-mono); font-size: 11px; letter-spacing: 0.04em; text-transform: uppercase; line-height: 18px;
+  border: 1px solid var(--ma-grey-3); color: var(--ma-grey-1);
+}
+.wb.jw .jw-src[data-kind='you'] { border-color: rgba(255, 99, 99, 0.55); color: #ff9a9a; }
+.wb.jw .jw-src[data-kind='computed'] { border-color: rgba(143, 180, 255, 0.5); color: var(--info); }
+.wb.jw .jw-src[data-kind='recorded'] { border-style: dashed; }
+.wb.jw .jw-src__more { text-transform: none; letter-spacing: 0; font-family: var(--ma-font, inherit); }
+
+/* step 0: the agent's view and the choice */
+.wb.jw a.btn { text-decoration: none; }
+.wb.jw .jw-legend--after { margin: 16px 0 0; }
+.wb.jw .jw-agent .jw-choose { margin-top: 20px; }
+.wb.jw .jw-choose .btn[aria-pressed='true'] { box-shadow: var(--ma-btn-shadow), 0 0 0 2px var(--ma-red); }
+
+/* verdicts */
+.wb.jw .jw-verdict .big { font-size: 19px; }
+.wb.jw .jw-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; }
+
+/* two situations side by side */
+.wb.jw .jw-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.wb.jw .jw-pair > .panel + .panel { margin-top: 0; }
+.wb.jw .jw-world { display: flex; flex-direction: column; }
+.wb.jw .jw-truth {
+  display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 0 0 16px; padding: 10px 12px; border-radius: 8px;
+  background: var(--gap-wash); border: 1px solid rgba(242, 193, 78, 0.3); font-size: 14px;
+}
+.wb.jw .jw-truth__k { flex-basis: 100%; font-family: var(--ma-mono); font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--gap); }
+.wb.jw .jw-lag { flex-basis: 100%; color: var(--gap); }
+.wb.jw .jw-facts { margin-bottom: 16px; }
+.wb.jw .jw-correct { margin: auto 0 0; padding-top: 4px; font-weight: 500; }
+.wb.jw .jw-correct__k { display: block; font-family: var(--ma-mono); font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--ma-grey-1); margin-bottom: 2px; }
+.wb.jw .jw-yours { margin: 12px 0 0; }
+.wb.jw .jw-proof { max-width: 70ch; }
+
+/* the proposal, the action, the withdrawal */
+.wb.jw .jw-proposal p { margin: 0; }
+.wb.jw .jw-act {
+  display: flex; align-items: center; gap: 16px; flex-wrap: wrap; padding: 16px 16px 16px 24px; position: relative; overflow: hidden;
+  border-radius: var(--ma-radius-panel); background: var(--wb-panel); border: 1px solid var(--ma-border); box-shadow: var(--ma-highlight);
+}
+.wb.jw .jw-act::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--ma-red); }
+.wb.jw .jw-act > div { flex: 1; min-width: 240px; }
+.wb.jw .jw-withdrawn > * + * { margin-top: 10px; }
+.wb.jw .jw-withdrawn p { margin: 0; }
+.wb.jw .jw-assume { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--ma-border); }
+.wb.jw .jw-assume .kicker { color: var(--gap); }
+.wb.jw .notice p { margin: 0; }
+.wb.jw .notice p + p { margin-top: 8px; }
+
+/* the policy table */
+.wb.jw .jw-table-wrap { padding: 8px 0; overflow-x: auto; }
+.wb.jw .jw-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.wb.jw .jw-table th, .wb.jw .jw-table td { text-align: left; vertical-align: top; padding: 10px 16px; border-bottom: 1px solid var(--ma-border); }
+.wb.jw .jw-table thead th { font-family: var(--ma-mono); font-size: 11px; font-weight: 500; text-transform: uppercase; letter-spacing: 0.04em; color: var(--ma-grey-1); }
+.wb.jw .jw-table tbody th { font-weight: 500; color: var(--ma-ink); }
+.wb.jw .jw-table tbody tr:last-child > * { border-bottom: 0; }
+
+.wb.jw .jw-end > * + * { margin-top: 12px; }
+.wb.jw .jw-end h2 { font-size: 24px; }
+
+@media (max-width: 700px) {
+  .wb.jw .jw-main { padding-top: 24px; }
+  .wb.jw .jw-step > .lede { font-size: 16px; }
+  .wb.jw h1 { font-size: 30px; }
+  .wb.jw h2 { font-size: 23px; }
+  .wb.jw .jw-pair { grid-template-columns: 1fr; }
+  .wb.jw .jw-act .btn, .wb.jw .jw-choose .btn { width: 100%; white-space: normal; }
+  .wb.jw .jw-table thead { display: none; }
+  .wb.jw .jw-table, .wb.jw .jw-table tbody, .wb.jw .jw-table tr, .wb.jw .jw-table th, .wb.jw .jw-table td { display: block; }
+  .wb.jw .jw-table tr { padding: 10px 16px; border-bottom: 1px solid var(--ma-border); }
+  .wb.jw .jw-table tr:last-child { border-bottom: 0; }
+  .wb.jw .jw-table th, .wb.jw .jw-table td { padding: 2px 0; border: 0; }
+  .wb.jw .wb-bar__right .btn { padding: 6px 10px; }
+}

@@ -7,6 +7,7 @@ export const CASE = caseData;
 
 /** The workbench is served by the Missing API app at /workbench. It is NOT a route in this checkout. */
 export const WORKBENCH = "/workbench";
+export const JUDGE = "/judge";
 export const REPO = "https://github.com/PrathamKapoor/Missing-API";
 export const README = `${REPO}#readme`;
 export const readme = (anchor: string) => `${REPO}#${anchor}`;

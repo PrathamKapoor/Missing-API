@@ -3085,3 +3085,5 @@ html[data-view="landing"] body, .ma-root:not(.wb) { background: #000; }
 @media (prefers-reduced-motion: reduce) {
   .ma-calls__edge, .ma-calls__halo { animation: none; }
 }
+
+.ma-case__links { display: flex; flex-wrap: wrap; gap: 0 32px; }

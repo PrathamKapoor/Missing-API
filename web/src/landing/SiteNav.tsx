@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Logo } from "../brand/Logo";
 import { WorkbenchIcon } from "./Icons";
-import { REPO, WORKBENCH } from "./content";
+import { JUDGE, REPO, WORKBENCH } from "./content";
 
 // Nine in-page destinations, in page order.
 export const navLinks = [
@@ -53,7 +53,7 @@ export function SiteNav() {
       </nav>
       <div id="ma-mobile-menu" className="ma-nav__sheet" data-open={open}>
         {/* The hero's workbench button is hidden on phones, so the menu carries it. */}
-        {[...navLinks, { label: "GitHub", href: REPO }, { label: "Open the workbench", href: WORKBENCH }].map((l) => (
+        {[...navLinks, { label: "GitHub", href: REPO }, { label: "Judge walkthrough", href: JUDGE }, { label: "Open the workbench", href: WORKBENCH }].map((l) => (
           <a key={l.label} href={l.href} className="ma-nav__link" onClick={() => setOpen(false)}>
             {l.label}
           </a>

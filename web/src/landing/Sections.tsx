@@ -1,5 +1,5 @@
 import { NODES } from "./architecture";
-import { CASE, LIMITS, README, REPLAY, WORKBENCH, readme } from "./content";
+import { CASE, JUDGE, LIMITS, README, REPLAY, WORKBENCH, readme } from "./content";
 import { CopyCommand } from "./CopyCommand";
 import { WorkbenchBlock } from "./Hero";
 import { ArrowUpRightIcon, DocIcon, LockIcon, MarkIcon, TerminalIcon, WorkbenchIcon } from "./Icons";
@@ -269,7 +269,10 @@ export function LastSeatCase() {
         <p className="ma-case__foot">
           To the agent, both situations look the same. A synthetic case: airline, partner, people and policy are fictional.
         </p>
-        <a href={WORKBENCH} className="ma-case__link">Follow this investigation in the workbench →</a>
+        <div className="ma-case__links">
+          <a href={JUDGE} className="ma-case__link">Choose a passenger and run the verifier yourself →</a>
+          <a href={WORKBENCH} className="ma-case__link">Follow this investigation in the workbench →</a>
+        </div>
       </div>
     </section>
   );
