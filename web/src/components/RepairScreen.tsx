@@ -1,5 +1,6 @@
 import type { AuditView, Role } from '../api';
 import { Status } from '../ui';
+import { cheapestHeading, repairOutcome } from '../repairOutcome';
 
 interface Props {
   view: AuditView;
@@ -26,6 +27,9 @@ export function RepairScreen({ view, role, busy, onReveal, onRepairs, onRehearse
   const minimalKeys = new Set((r?.minimal ?? []).map((m) => m.candidates.join('+')));
   const sufficientSingles = new Set((r?.sufficient_found ?? []).filter((s) => s.candidates.length === 1).map((s) => s.candidates[0]));
   const ownerAction = role === 'service_owner';
+  // The existing lookups that now settle the decision: licensed ones added to the inventory and used by the finding.
+  const settledBy = view.inventory.filter((o) => o.in_inventory && o.note && view.finding?.scope.includes(o.id));
+  const heading = r ? cheapestHeading(r) : null;
 
   return (
     <div>
@@ -41,6 +45,17 @@ export function RepairScreen({ view, role, busy, onReveal, onRepairs, onRehearse
             <Status s="NOT_NEEDED" />
             <h3 style={{ margin: '8px 0' }}>Proposal withdrawn: an existing lookup settles the decision</h3>
             <p>{view.proposal.reason || r?.headline}</p>
+            {settledBy.length > 0 && view.finding && (
+              <div className="verdict-change">
+                <span>Settled by {settledBy.map((o) => o.label).join(', ')}.</span>
+                <span>Verdict with it: <Status s={view.finding.verdict} /></span>
+              </div>
+            )}
+            {settledBy.map((o) => o.freshness_seconds != null && (
+              <p key={o.id} style={{ marginTop: 8 }}>
+                Its partner status must be current: the lookup is trusted only while it is at most {o.freshness_seconds} seconds behind Coastline.
+              </p>
+            ))}
             <p style={{ marginTop: 8 }}>
               <strong>This holds only while these approved assumptions hold:</strong>
             </p>
@@ -113,17 +128,30 @@ export function RepairScreen({ view, role, busy, onReveal, onRepairs, onRehearse
 
           {r.minimal.length > 0 && (
             <section className="section">
-              <h3 style={{ marginBottom: 8 }}>{r.minimal.length > 1 ? `${r.minimal.length} tied cheapest repairs` : 'Cheapest sufficient repair'}</h3>
+              <h3 style={{ marginBottom: 8 }}>{heading?.title}</h3>
+              {heading?.caveat && <p className="fine" style={{ marginBottom: 8 }}>{heading.caveat}</p>}
               <div className="stack">
-                {r.minimal.map((m) => (
+                {r.minimal.map((m) => {
+                  const out = repairOutcome(view, r, m);
+                  return (
                   <div className="option-card first" key={m.candidates.join('+')}>
                     <div>
                       <strong>{m.candidates.map((id) => view.candidates.find((c) => c.id === id)?.label ?? id).join(' + ')}</strong>
                       <p className="fine">Cost {m.cost} units (owner-declared, fictional). {m.candidates.length > 1 ? 'Needed together; neither works alone.' : ''}</p>
+                      {out.kind === 'verified' ? (
+                        <div className="verdict-change" aria-label="Verdict change with this repair">
+                          <span>Changes the verdict:</span>
+                          <Status s={out.before} /><span className="arrow" aria-hidden="true">→</span><Status s={out.after} />
+                          <span>{out.note}</span>
+                        </div>
+                      ) : (
+                        <div className="verdict-change"><Status s="neutral">Awaiting verification</Status><span>{out.reason}</span></div>
+                      )}
                     </div>
                     <button className="btn small" disabled={busy} onClick={() => onRehearse(m.candidates)}>Rehearse this repair</button>
                   </div>
-                ))}
+                  );
+                })}
               </div>
             </section>
           )}
