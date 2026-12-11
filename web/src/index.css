@@ -533,6 +533,9 @@ html[data-view='workbench'] body { background: var(--ma-bg); }
 }
 
 /* ------------------------------------------------------------------ entry: the decision */
+.wb .wb-intro { margin: 0 0 40px; padding-bottom: 28px; border-bottom: 1px solid var(--ma-border); max-width: 620px; }
+.wb .wb-intro__name { margin: 0 0 6px; font-family: var(--ma-display); font-size: 18px; font-weight: 600; letter-spacing: -0.01em; color: var(--ma-ink); }
+.wb .wb-intro__text { margin: 0; font-size: 16px; line-height: 1.55; color: var(--ma-grey-1); max-width: none; }
 .wb .case { max-width: 760px; }
 .wb .eyebrow {
   margin: 0 0 16px; font-family: var(--ma-mono); font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ma-grey-1);
@@ -652,6 +655,10 @@ html[data-view='workbench'] body { background: var(--ma-bg); }
   .wb .wb-bar__right > .btn { order: 2; margin-left: auto; }
   .wb .wb-bar__right > .role-picker { order: 3; flex: 1 1 100%; }
   .wb .case h1 { font-size: 34px; }
+  .wb .wb-intro { margin-bottom: 20px; padding-bottom: 16px; }
+  .wb .layout { padding-top: 16px; gap: 16px; }
+  .wb .wb-intro__name { font-size: 16px; }
+  .wb .wb-intro__text { font-size: 15px; line-height: 1.5; }
   .wb .case-constraint { font-size: 18px; margin-top: 12px; }
   .wb .case-facts { margin-top: 20px; }
   .wb .case-facts > div { grid-template-columns: 1fr; gap: 2px; padding: 10px 0; }

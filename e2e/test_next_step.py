@@ -20,6 +20,11 @@ def test_next_step_button_names_its_action(browser: Browser) -> None:
         role.select_option("investigator")
         # The entry screen states the decision and offers its action once, without a separate next-step bar.
         main = page.locator("main")
+        # A direct visitor learns what the tool does before the airline case, once, as plain text.
+        intro = main.get_by_text("See what an AI agent knew when it made a decision.")
+        expect(intro).to_have_count(1)
+        expect(main.get_by_text("Decision workbench", exact=True)).to_be_visible()
+        assert intro.bounding_box()["y"] < main.get_by_role("heading", level=1).bounding_box()["y"]
         expect(main.get_by_role("heading", level=1)).to_have_text("Who gets the last seat on NV 417?")
         expect(main).to_contain_text("Both passengers need a flight departing before 18:00.")
         expect(page.get_by_role("region", name="Next step")).to_have_count(0)

@@ -34,6 +34,13 @@ export function CaseScreen({ view, action }: Props) {
 
   return (
     <div className="case">
+      <div className="wb-intro">
+        <p className="wb-intro__name">Decision workbench</p>
+        <p className="wb-intro__text">
+          See what an AI agent knew when it made a decision. If a crucial fact was missing, the workbench tests which
+          permitted lookup would have helped.
+        </p>
+      </div>
       <p className="eyebrow">{[flight, view.synthetic ? 'Fictional case' : null].filter(Boolean).join(' · ')}</p>
       <h1>{question}</h1>
       <p className="case-constraint">{constraint}</p>
@@ -44,8 +51,6 @@ export function CaseScreen({ view, action }: Props) {
           <dd>{people.join(' · ')}</dd>
         </div>
       </dl>
-
-      <p className="case-why">Could the agent have chosen correctly with the information it had?</p>
 
       {contractOpen && (
         <p className="notice" data-tone="warn">
