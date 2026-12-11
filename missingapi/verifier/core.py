@@ -42,6 +42,8 @@ def witness(worlds, observation):
 def verify(model, scope=None, unavailable=()):
     start = perf_counter()
     declared = {a.id for a in model.contract.actions}
+    if len(declared) != len(model.contract.actions):
+        raise ValueError("the decision contract declares an action more than once")
     for world in model.worlds:
         # FrozenModel rejects these on load; this also covers a model built without validation.
         if set(world.valid_actions) - declared:

@@ -16,6 +16,10 @@ from typing import Any
 
 import httpx
 
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from missingapi.contract import digest  # noqa: E402
+from missingapi.fixtures import load_path  # noqa: E402
+
 BASE_URL = "http://127.0.0.1:8000/api"
 FIXTURE_DIR = Path(__file__).resolve().parent.parent / "fixtures" / "independent"
 
@@ -28,7 +32,19 @@ def _server_up() -> bool:
         return False
 
 
-def _run_via_api(fixture_id: str) -> tuple[str, str]:
+class ModelMismatch(Exception):
+    """The server holds a different model under this fixture id than the file being evaluated."""
+
+
+def _no_duplicate_keys(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    keys = [k for k, _ in pairs]
+    repeated = sorted({k for k in keys if keys.count(k) > 1})
+    if repeated:
+        raise ValueError("label file repeats these keys: " + ", ".join(repeated))
+    return dict(pairs)
+
+
+def _run_via_api(fixture_id: str, path: Path) -> tuple[str, str]:
     headers = {"X-Principal": "qa-eval", "X-Role": "qa"}
     with httpx.Client(base_url=BASE_URL, timeout=15.0) as c:
         r = c.post(
@@ -40,6 +56,9 @@ def _run_via_api(fixture_id: str) -> tuple[str, str]:
         aid = r.json()["audit_id"]
         v = c.post(f"/audits/{aid}/verify", headers=headers)
         v.raise_for_status()
+        local = digest(load_path(path))
+        if v.json()["model_digest"] != local:
+            raise ModelMismatch(f"{fixture_id}: the server's model {v.json()['model_digest'][:19]} is not {path.name} ({local[:19]})")
         rep = c.post(f"/audits/{aid}/repairs", headers=headers)
         rep.raise_for_status()
         return v.json()["verdict"], rep.json()["verdict"]
@@ -73,8 +92,13 @@ def main() -> int:
     args = parser.parse_args()
 
     fixture_dir = Path(args.fixtures)
-    raw: dict[str, Any] = json.loads(Path(args.labels).read_text(encoding="utf-8"))
-    labels = {k: v for k, v in raw.items() if not k.startswith("_")}  # "_note" and similar are comments
+    try:
+        raw: dict[str, Any] = json.loads(Path(args.labels).read_text(encoding="utf-8"), object_pairs_hook=_no_duplicate_keys)
+    except ValueError as exc:
+        print(f"Refusing to evaluate: {exc}", file=sys.stderr)
+        return 2
+    # A key is a comment ("_note") only when it starts with "_" and holds plain text; anything else is a label.
+    labels = {k: v for k, v in raw.items() if not (k.startswith("_") and not isinstance(v, dict))}
     paths = sorted(fixture_dir.glob("*.json"))
     ids: dict[str, list[Path]] = {}
     for path in paths:
@@ -117,7 +141,11 @@ def main() -> int:
         exp_v = exp["verify_verdict"]
         exp_r = exp["repair_verdict"]
 
-        act_v, act_r = _run_via_api(fid) if use_api else _run_via_replay(path)
+        try:
+            act_v, act_r = _run_via_api(fid, path) if use_api else _run_via_replay(path)
+        except ModelMismatch as exc:
+            print(f"Refusing to evaluate: {exc}", file=sys.stderr)
+            return 2
 
         if act_v == "UNKNOWN" or act_r == "UNKNOWN":
             unknown_count += 1

@@ -201,3 +201,91 @@ def test_the_public_controls_report_their_denominator():
     assert result.returncode == 0, result.stdout + result.stderr
     assert "Evaluated 3 of 3 labelled fixtures." in result.stdout
     assert "mismatches=0/3" in result.stdout
+
+
+# Found by the independent review lane after the first fixes.
+
+def test_a_bundle_with_a_doctored_scope_or_what_if_label_fails_the_check(tmp_path, capsys):
+    path = write(tmp_path, lookup_for_reviewers_only())
+    bundle = tmp_path / "bundle.json"
+    assert run_cli(capsys, "bundle", path, "--out", bundle)[0] == 0
+    saved = json.loads(bundle.read_text(encoding="utf-8"))
+    saved["finding"]["scope"] = [*saved["finding"]["scope"], LOOKUP]
+    bundle.write_text(json.dumps(saved), encoding="utf-8")
+    code, out, _ = run_cli(capsys, "check", bundle)
+    assert code == 1 and "scope" in out
+
+    model = fixtures.load_path(path)
+    scope = [*agent_scope(model), LOOKUP]
+    from missingapi.replay import Bundle
+    from missingapi.verifier import verify
+    what_if = Bundle(model=model, scope=scope, unavailable=[], finding=verify(model, scope), repair=None)
+    data = json.loads(what_if.model_dump_json())
+    data["finding"]["reviewer_only"] = []
+    bundle.write_text(json.dumps(data), encoding="utf-8")
+    code, out, _ = run_cli(capsys, "check", bundle)
+    assert code == 1 and "reviewer_only" in out
+
+
+def test_ids_must_be_unique_across_lookups_candidates_and_worlds():
+    data = source()
+    data["observations"].append(dict(data["observations"][0]))
+    with pytest.raises(ValidationError, match="lookup or candidate query ids are used more than once"):
+        FrozenModel.model_validate(data)
+    data = source()
+    data["candidates"][0]["id"] = data["observations"][0]["id"]
+    with pytest.raises(ValidationError, match="used more than once"):
+        FrozenModel.model_validate(data)
+    data = source()
+    data["worlds"][1]["id"] = data["worlds"][0]["id"]
+    with pytest.raises(ValidationError, match="world ids are used more than once"):
+        FrozenModel.model_validate(data)
+
+
+def test_a_forbidden_candidate_in_an_explicit_scope_is_a_what_if():
+    from missingapi.verifier import verify
+    model = FrozenModel.model_validate(source())
+    forbidden = next(c.id for c in model.candidates if not c.permitted)
+    finding = verify(model, [*agent_scope(model), forbidden])
+    assert finding.reviewer_only == [forbidden]
+    assert finding.headline.startswith("Reviewer what-if")
+
+
+def test_an_unvalidated_copy_with_duplicate_actions_is_refused_at_runtime():
+    from missingapi.verifier import verify
+    model = FrozenModel.model_validate(source())
+    copy = model.model_copy(update={"contract": model.contract.model_copy(
+        update={"actions": [*model.contract.actions, model.contract.actions[0]]})})
+    with pytest.raises(ValueError, match="more than once"):
+        verify(copy)
+
+
+def test_an_invalid_stored_audit_is_refused_without_breaking_the_list(service):
+    from missingapi.store import Store
+    write(Path(fixtures.FIXTURE_DIR), source())
+    good = create(service).json()["audit_id"]
+    bad = service.post("/api/audits", headers=HEADERS, json={"fixture_id": "airline-last-seat", "idempotency_key": "k2"})
+    bad_id = bad.json()["audit_id"]
+    store = service.app.state.store
+    with store.transaction(write=True) as conn:
+        data = store.read(conn, bad_id)
+        for w in data["model"]["worlds"]:
+            w["valid_actions"] = ["allocate_bus_seat"]
+        store.save(conn, data)
+    listed = service.get("/api/audits", headers=HEADERS)
+    assert listed.status_code == 200 and [a["audit_id"] for a in listed.json()] == [good]
+    detail = service.get(f"/api/audits/{bad_id}", headers=HEADERS)
+    assert detail.status_code == 409 and "no longer passes validation" in detail.json()["detail"]
+
+
+def test_label_files_with_repeated_or_disguised_keys_are_refused(tmp_path):
+    folder = tmp_path / "one"
+    write(folder, source())
+    labels = tmp_path / "labels.json"
+    entry = '{"verify_verdict": "INFORMATION_GAP", "repair_verdict": "REPAIR_FOUND"}'
+    labels.write_text('{"airline-last-seat": %s, "airline-last-seat": %s}' % (entry, entry), encoding="utf-8")
+    result = evaluate(folder, labels)
+    assert result.returncode == 2 and "repeats these keys: airline-last-seat" in result.stderr
+    labels.write_text('{"_note": "comment", "airline-last-seat": %s, "_hidden-fixture": %s}' % (entry, entry), encoding="utf-8")
+    result = evaluate(folder, labels)
+    assert result.returncode == 2 and "labels without a fixture: _hidden-fixture" in result.stderr

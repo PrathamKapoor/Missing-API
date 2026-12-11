@@ -21,6 +21,7 @@ class Bundle(BaseModel):
 
 def finding_fields(f):
     return dict(verdict=f.verdict, model_digest=f.model_digest, policy=f.policy,
+                scope=sorted(f.scope), unavailable=sorted(f.unavailable), reviewer_only=sorted(f.reviewer_only),
                 classes=sorted((canonical_json(c.observation), sorted(c.world_ids),
                                 sorted(c.common_actions)) for c in f.classes),
                 witnesses=sorted(sorted(w.world_ids) for w in f.witnesses),
@@ -28,7 +29,7 @@ def finding_fields(f):
 
 
 def repair_fields(r):
-    return dict(verdict=r.verdict, model_digest=r.model_digest, min_cost=r.min_cost,
+    return dict(verdict=r.verdict, model_digest=r.model_digest, min_cost=r.min_cost, base_scope=sorted(r.base_scope),
                 optimality=r.optimality, minimal=sorted(sorted(s.candidates) for s in r.minimal))
 
 

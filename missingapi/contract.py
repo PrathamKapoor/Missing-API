@@ -188,6 +188,12 @@ class FrozenModel(_Strict):
         duplicates = sorted({a for a in ids if ids.count(a) > 1})
         if duplicates:
             raise ValueError(f"the decision contract declares these actions more than once: {', '.join(duplicates)}")
+        # Lookups and candidate queries share one id space (both can appear in a scope); worlds need distinct ids.
+        for kind, found in (("lookup or candidate query", [o.id for o in self.observations] + [c.id for c in self.candidates]),
+                            ("world", [w.id for w in self.worlds])):
+            repeated = sorted({i for i in found if found.count(i) > 1})
+            if repeated:
+                raise ValueError(f"these {kind} ids are used more than once: {', '.join(repeated)}")
         declared = set(ids)
         for world in self.worlds:
             undeclared = sorted(set(world.valid_actions) - declared)
@@ -207,9 +213,12 @@ def agent_scope(model: FrozenModel, role: Role = AGENT_ROLE) -> list[str]:
 
 
 def reviewer_only(model: FrozenModel, scope, role: Role = AGENT_ROLE) -> list[str]:
-    """Lookups in an explicit scope that the agent's role may not call: a reviewer's what-if, not the agent's view."""
+    """Ids in an explicit scope the agent could not use: lookups its role may not call, and candidate queries the
+    data owner has not permitted. A scope with any of them is a reviewer's what-if, not the agent's view."""
     specs = {o.id: o for o in model.observations}
-    return sorted(k for k in set(scope) if k in specs and role not in specs[k].allowed_roles)
+    candidates = {c.id: c for c in model.candidates}
+    return sorted(k for k in set(scope) if (k in specs and role not in specs[k].allowed_roles)
+                  or (k in candidates and not candidates[k].permitted))
 
 
 # --------------------------------------------------------------------------- outputs

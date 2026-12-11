@@ -104,6 +104,15 @@ def authenticate(x_principal: Annotated[str | None, Header()] = None,
 Principal = Annotated[Session, Depends(authenticate)]
 
 
+def valid_audits(documents, store, actor):
+    """Stored audits that still pass validation; one that does not is refused on its own page, not in the list."""
+    for data in documents:
+        try:
+            yield Audit(data, store, actor)
+        except ValueError:
+            continue
+
+
 def create_app(home=None, *, live_enabled=False, record_live=False, recordings=RECORDINGS, web_dist=None):
     root = Path(home if home is not None else os.environ.get("MISSINGAPI_HOME", "var"))
     store = Store(root)
@@ -131,7 +140,10 @@ def create_app(home=None, *, live_enabled=False, record_live=False, recordings=R
             data = store.read(conn, audit_id)
             if data is None:
                 raise HTTPException(404, "Audit not found.")
-            audit = Audit(data, store, principal.principal)
+            try:
+                audit = Audit(data, store, principal.principal)
+            except ValueError as exc:
+                raise HTTPException(409, f"This stored audit no longer passes validation: {exc}") from exc
             yield audit, conn
             if write:
                 store.save(conn, data)
@@ -177,7 +189,7 @@ def create_app(home=None, *, live_enabled=False, record_live=False, recordings=R
     @app.get("/api/audits", response_model=list[AuditView])
     def list_audits(principal: Principal):
         with store.transaction() as conn:
-            return [Audit(data, store, principal.principal).view(principal.reviewer) for data in store.list(conn)]
+            return [audit.view(principal.reviewer) for audit in valid_audits(store.list(conn), store, principal.principal)]
 
     @app.get("/api/audits/{audit_id}", response_model=AuditView)
     def get_audit(audit_id: str, principal: Principal):
