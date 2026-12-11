@@ -18,7 +18,9 @@ def test_hero_first_paint(browser: Browser) -> None:
         hero = page.locator("section.ma-hero")
         cta = hero.get_by_role("link", name="Open the workbench")
         expect(cta).to_have_attribute("href", "/workbench")
-        expect(hero.get_by_role("link", name="See the last-seat case")).to_have_attribute("href", "#case")
+        expect(hero.get_by_role("link", name="See an example")).to_have_attribute("href", "#example")
+        expect(hero.get_by_role("link", name="Try the interactive walkthrough")).to_have_attribute("href", "/judge")
+        expect(hero.get_by_text("checks whether an AI agent had the information it needed")).to_be_visible()
         expect(hero.get_by_text("Recorded mode by default · no API key")).to_be_visible()
 
         # Nothing drawn over the hero (the ribbon canvas included) may take the button's clicks.
@@ -76,15 +78,17 @@ def test_modules_scroll_and_the_live_preview_is_the_real_workbench(browser: Brow
         context.close()
 
 
-def test_case_link_moves_scroll_and_focus(browser: Browser) -> None:
+def test_example_link_moves_scroll_and_focus(browser: Browser) -> None:
     context = browser.new_context(viewport={"width": 1440, "height": 900})
     page = context.new_page()
     try:
         page.goto(f"{BASE_URL}/", wait_until="networkidle")
-        page.locator("section.ma-hero").get_by_role("link", name="See the last-seat case").click()
-        expect(page).to_have_url(re.compile(r"#case$"))
-        expect(page.locator("#case")).to_be_in_viewport()
-        expect(page.locator("#case")).to_be_focused()
+        page.locator("section.ma-hero").get_by_role("link", name="See an example").click()
+        expect(page).to_have_url(re.compile(r"#example$"))
+        expect(page.locator("#example")).to_be_in_viewport()
+        expect(page.locator("#example")).to_be_focused()
+        # the airline case keeps its own entry and its links into the walkthrough and the workbench
+        expect(page.locator("#case").get_by_role("link", name=re.compile("run the verifier yourself"))).to_have_attribute("href", "/judge")
     finally:
         context.close()
 
@@ -253,5 +257,89 @@ def test_no_console_errors_and_back_navigation(browser: Browser) -> None:
         expect(page.locator("h1")).to_have_text("Could the agent have known?", timeout=2000)
         expect(page.locator("section.ma-hero canvas")).to_have_count(1)
         assert not errors, f"Expected zero console/page errors, got: {errors}"
+    finally:
+        context.close()
+
+
+def test_refund_example_is_labelled_and_reveals_the_settlement_record(browser: Browser) -> None:
+    context = browser.new_context(viewport={"width": 1440, "height": 900})
+    page = context.new_page()
+    try:
+        page.goto(f"{BASE_URL}/", wait_until="networkidle")
+        example = page.locator("#example")
+        expect(example.get_by_role("heading", name="Would you retry the refund?")).to_be_visible()
+        expect(example).to_contain_text("illustrative story, not a computed case")
+        expect(example.locator(".ma-story__resolve").first).to_be_hidden()
+        check = example.get_by_role("button", name="Check the existing settlement record")
+        check.focus()
+        page.keyboard.press("Enter")
+        expect(example.get_by_role("button", name="Hide the settlement record")).to_have_attribute("aria-pressed", "true")
+        expect(example.locator(".ma-story__resolve")).to_have_count(2)
+        expect(example.locator(".ma-story__resolve").nth(0)).to_contain_text("Settled")
+        expect(example.locator(".ma-story__resolve").nth(1)).to_contain_text("No settlement")
+        expect(example.get_by_role("link", name=re.compile("Try the interactive walkthrough"))).to_have_attribute("href", "/judge")
+        expect(page.locator("#uses")).to_contain_text("illustrative use cases")
+    finally:
+        context.close()
+
+
+def test_faq_direct_link_first_answer_open_and_keyboard_toggle(browser: Browser) -> None:
+    for width, height in ((1440, 900), (390, 844)):
+        context = browser.new_context(viewport={"width": width, "height": height})
+        page = context.new_page()
+        try:
+            page.goto(f"{BASE_URL}/#faq", wait_until="networkidle")
+            faq = page.locator("#faq")
+            expect(faq).to_be_in_viewport()
+            expect(faq).to_be_focused()
+            buttons = faq.get_by_role("button")
+            first = buttons.first
+            expect(first).to_have_text("What does the AI actually add?")
+            expect(first).to_have_attribute("aria-expanded", "true")
+            expect(faq.get_by_role("region", name="What does the AI actually add?")).to_contain_text("deterministic verifier")
+            assert buttons.count() == 7
+            stale = faq.get_by_role("button", name="What happens when the data is stale?")
+            expect(stale).to_have_attribute("aria-expanded", "false")
+            stale.focus()
+            page.keyboard.press("Enter")
+            expect(stale).to_have_attribute("aria-expanded", "true")
+            expect(faq.get_by_role("region", name="What happens when the data is stale?")).to_contain_text("90 seconds")
+            page.keyboard.press("Space")
+            expect(stale).to_have_attribute("aria-expanded", "false")
+        finally:
+            context.close()
+
+
+def test_nav_and_footer_reach_the_faq_and_the_walkthrough(browser: Browser) -> None:
+    context = browser.new_context(viewport={"width": 1440, "height": 900})
+    page = context.new_page()
+    try:
+        page.goto(f"{BASE_URL}/", wait_until="networkidle")
+        nav = page.get_by_role("navigation", name="Main")
+        expect(nav.get_by_role("link", name="Walkthrough")).to_have_attribute("href", "/judge")
+        nav.get_by_role("link", name="FAQ").click()
+        expect(page).to_have_url(re.compile(r"#faq$"))
+        expect(page.locator("#faq")).to_be_in_viewport()
+
+        footer = page.locator("footer")
+        expect(footer.get_by_role("link", name="FAQ")).to_have_attribute("href", "#faq")
+        footer.get_by_role("link", name="Interactive walkthrough").click()
+        expect(page).to_have_url(re.compile(r"/judge$"))
+        expect(page.locator("h1")).to_be_visible()
+    finally:
+        context.close()
+
+
+def test_mobile_menu_carries_the_faq_and_walkthrough(browser: Browser) -> None:
+    context = browser.new_context(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True)
+    page = context.new_page()
+    try:
+        page.goto(f"{BASE_URL}/", wait_until="networkidle")
+        page.get_by_role("button", name="Open menu").tap()
+        sheet = page.locator("#ma-mobile-menu")
+        expect(sheet.locator('a[href="/judge"]')).to_be_visible()
+        sheet.locator('a[href="#faq"]').tap()
+        expect(page).to_have_url(re.compile(r"#faq$"))
+        expect(page.locator("#faq")).to_be_in_viewport()
     finally:
         context.close()
