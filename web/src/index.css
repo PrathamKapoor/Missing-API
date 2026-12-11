@@ -649,7 +649,8 @@ html[data-view='workbench'] body { background: var(--ma-bg); }
 }
 
 @media (max-width: 640px) {
-  .wb .wb-bar__right .mode-pill { display: none; }
+  /* The mode stays visible on phones: whether the investigator is a replay or live is part of every result. */
+  .wb .wb-bar__right > .mode-pill { order: 4; flex: 1 1 100%; justify-content: center; height: 28px; font-size: 12px; }
   .wb .wb-bar__place { display: none; }
   .wb .wb-bar__right { display: contents; }
   .wb .wb-bar__right > .btn { order: 2; margin-left: auto; }
