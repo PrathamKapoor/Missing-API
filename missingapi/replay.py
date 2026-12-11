@@ -5,7 +5,7 @@ from pathlib import Path
 
 from pydantic import BaseModel, ConfigDict
 
-from .contract import Finding, FrozenModel, RepairReport, canonical_json
+from .contract import Finding, FrozenModel, RepairReport, agent_scope, canonical_json
 from .fixtures import load_path
 from .verifier import search_repairs, verify
 
@@ -67,7 +67,9 @@ def main(argv=None):
             return check(Bundle.model_validate_json(args.path.read_bytes()))
         model = load_path(args.path)
         if args.command == "bundle":
-            bundle = Bundle(model=model, scope=None, unavailable=[], finding=verify(model), repair=search_repairs(model))
+            scope = agent_scope(model)
+            bundle = Bundle(model=model, scope=scope, unavailable=[], finding=verify(model, scope),
+                            repair=search_repairs(model, scope))
             args.out.write_text(bundle.model_dump_json(indent=2), encoding="utf-8")
             print(f"Wrote {args.out}: {bundle.finding.verdict}, {bundle.repair.verdict}")
             return 0
@@ -80,6 +82,9 @@ def main(argv=None):
             print(result.model_dump_json(indent=2))
         else:
             print(result.verdict, result.headline)
+            if isinstance(result, Finding) and result.reviewer_only:
+                print("Reviewer what-if: the investigator role cannot call " + ", ".join(result.reviewer_only)
+                      + ". This is not what the agent can see.")
             if isinstance(result, RepairReport):
                 for s in result.minimal:
                     print(", ".join(s.candidates), s.cost, result.optimality)

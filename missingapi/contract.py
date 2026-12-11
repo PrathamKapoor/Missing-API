@@ -30,7 +30,7 @@ import hashlib
 import json
 from typing import Any, Literal, Optional, Union
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 SCHEMA_VERSION = "1.0.0"
 
@@ -180,6 +180,37 @@ class FrozenModel(_Strict):
     worlds: list[World]
     budget: SearchBudget = SearchBudget()
 
+    @model_validator(mode="after")
+    def _actions_are_declared(self) -> "FrozenModel":
+        # The verifier and the Z3 cross-check both trust valid_actions; an action the contract does not declare
+        # would let them agree on a policy nobody approved. Reject it before either runs.
+        ids = [a.id for a in self.contract.actions]
+        duplicates = sorted({a for a in ids if ids.count(a) > 1})
+        if duplicates:
+            raise ValueError(f"the decision contract declares these actions more than once: {', '.join(duplicates)}")
+        declared = set(ids)
+        for world in self.worlds:
+            undeclared = sorted(set(world.valid_actions) - declared)
+            if undeclared:
+                raise ValueError(f"world {world.id!r} lists actions outside the decision contract: "
+                                 f"{', '.join(undeclared)} (declared: {', '.join(sorted(declared))})")
+        return self
+
+
+AGENT_ROLE: Role = "investigator"
+
+
+def agent_scope(model: FrozenModel, role: Role = AGENT_ROLE) -> list[str]:
+    """The lookups the agent may use: inventoried and permitted to its role. Verification, repair search, the
+    service and offline bundles all default to this, so they cannot disagree about what the agent can see."""
+    return sorted(o.id for o in model.observations if o.in_inventory and role in o.allowed_roles)
+
+
+def reviewer_only(model: FrozenModel, scope, role: Role = AGENT_ROLE) -> list[str]:
+    """Lookups in an explicit scope that the agent's role may not call: a reviewer's what-if, not the agent's view."""
+    specs = {o.id: o for o in model.observations}
+    return sorted(k for k in set(scope) if k in specs and role not in specs[k].allowed_roles)
+
 
 # --------------------------------------------------------------------------- outputs
 
@@ -246,6 +277,9 @@ class Finding(_Strict):
     cross_check: CrossCheck
     worlds_considered: int
     elapsed_ms: float
+    # Lookups in an explicit scope that the agent's role cannot call. Nonempty means this is a reviewer's what-if,
+    # not what the agent can see; the headline says so.
+    reviewer_only: list[str] = []
 
 
 class CandidateEligibility(_Strict):

@@ -7,7 +7,7 @@ from time import perf_counter
 import pytest
 from pydantic import ValidationError
 
-from missingapi.contract import SearchBudget, World
+from missingapi.contract import ActionSpec, SearchBudget, World
 from missingapi.fixtures import load
 from missingapi.replay import main
 from missingapi.verifier import search_repairs, verify
@@ -55,6 +55,7 @@ def test_mixed():
 
 def test_three_world_trap(model):
     model.worlds.pop()
+    model.contract.actions = [ActionSpec(id=a, label=a) for a in "ABC"]
     for w, actions in zip(model.worlds, ("AB", "BC", "AC")):
         w.valid_actions = list(actions)
     assert all(set(a.valid_actions) & set(b.valid_actions) for a, b in combinations(model.worlds, 2))

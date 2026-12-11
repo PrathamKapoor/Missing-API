@@ -73,7 +73,31 @@ def main() -> int:
     args = parser.parse_args()
 
     fixture_dir = Path(args.fixtures)
-    labels: dict[str, Any] = json.loads(Path(args.labels).read_text(encoding="utf-8"))
+    raw: dict[str, Any] = json.loads(Path(args.labels).read_text(encoding="utf-8"))
+    labels = {k: v for k, v in raw.items() if not k.startswith("_")}  # "_note" and similar are comments
+    paths = sorted(fixture_dir.glob("*.json"))
+    ids: dict[str, list[Path]] = {}
+    for path in paths:
+        ids.setdefault(json.loads(path.read_text(encoding="utf-8"))["fixture_id"], []).append(path)
+    duplicates = sorted(fid for fid, found in ids.items() if len(found) > 1)
+    missing = sorted(labels.keys() - ids.keys())  # labelled, but no fixture to run
+    extra = sorted(ids.keys() - labels.keys())  # a fixture nobody labelled
+    problems = []
+    if not paths:
+        problems.append(f"no fixture files in {fixture_dir}")
+    if not labels:
+        problems.append(f"no labels in {args.labels}")
+    if duplicates:
+        problems.append("fixture ids used by more than one file: " + ", ".join(duplicates))
+    if missing:
+        problems.append("labels without a fixture: " + ", ".join(missing))
+    if extra:
+        problems.append("fixtures without a label: " + ", ".join(extra))
+    if problems:
+        print(f"Refusing to evaluate {len(paths)} fixture file(s) against {len(labels)} label(s):", file=sys.stderr)
+        for problem in problems:
+            print("  " + problem, file=sys.stderr)
+        return 2
     use_api = False if args.offline else _server_up()
     mode = "API" if use_api else "replay"
     print(f"Evaluating fixtures in {fixture_dir} via {mode}...")
@@ -87,9 +111,8 @@ def main() -> int:
     print(header)
     print("-" * len(header))
 
-    for path in sorted(fixture_dir.glob("*.json")):
-        data = json.loads(path.read_text(encoding="utf-8"))
-        fid = data["fixture_id"]
+    evaluated = 0
+    for fid, (path,) in sorted(ids.items()):
         exp = labels[fid]
         exp_v = exp["verify_verdict"]
         exp_r = exp["repair_verdict"]
@@ -103,14 +126,16 @@ def main() -> int:
         if exp_v == "SUFFICIENT" and act_v != "SUFFICIENT":
             false_insufficiency += 1
 
+        evaluated += 1
         ok = (act_v == exp_v) and (act_r == exp_r)
         if not ok:
             mismatches += 1
         print(f"{fid:<36} {exp_v:<16} {act_v:<16} {exp_r:<20} {act_r:<20} {'OK' if ok else 'FAIL'}")
 
     print()
-    print(f"Summary: mismatches={mismatches}, UNKNOWN={unknown_count}, false_sufficiency={false_sufficiency}, false_insufficiency={false_insufficiency}")
-    return 1 if mismatches else 0
+    print(f"Evaluated {evaluated} of {len(labels)} labelled fixtures.")
+    print(f"Summary: mismatches={mismatches}/{evaluated}, UNKNOWN={unknown_count}, false_sufficiency={false_sufficiency}, false_insufficiency={false_insufficiency}")
+    return 1 if mismatches or evaluated != len(labels) else 0
 
 
 if __name__ == "__main__":

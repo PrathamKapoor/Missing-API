@@ -5,7 +5,7 @@ from uuid import uuid4
 from fastapi import HTTPException
 
 from .. import fixtures, sandbox, verifier
-from ..contract import FrozenModel, RepairReport, digest
+from ..contract import FrozenModel, RepairReport, agent_scope, digest
 from ..store import now
 
 
@@ -69,7 +69,7 @@ class Audit:
 
     @property
     def scope(self):
-        return sorted(o.id for o in self.model.observations if o.in_inventory and "investigator" in o.allowed_roles)
+        return agent_scope(self.model)
 
     def assumption_blocks(self):
         assumptions = {a.id: a for a in self.model.contract.assumptions if a.status != "approved"}
@@ -482,4 +482,7 @@ class Audit:
 def load_model(fixture_id):
     if fixture_id not in fixtures.list_fixtures():
         raise HTTPException(422, "Unknown fixture ID.")
-    return fixtures.load(fixture_id)
+    try:
+        return fixtures.load(fixture_id)
+    except ValueError as exc:  # pydantic's ValidationError included: e.g. an action outside the decision contract
+        raise HTTPException(422, f"Fixture {fixture_id} is not a valid decision model: {exc}") from exc

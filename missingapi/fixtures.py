@@ -21,6 +21,17 @@ def load_path(path: str | Path) -> FrozenModel:
     return FrozenModel.model_validate(json.loads(Path(path).read_text(encoding="utf-8")))
 
 
+def valid_models() -> list[FrozenModel]:
+    """Every fixture that passes validation. An invalid one cannot be audited; creating an audit for it says why."""
+    models = []
+    for fixture_id in list_fixtures():
+        try:
+            models.append(load(fixture_id))
+        except ValueError:
+            continue
+    return models
+
+
 def load(fixture_id: str) -> FrozenModel:
     path = _index().get(fixture_id.replace("_", "-"))
     if path is None:

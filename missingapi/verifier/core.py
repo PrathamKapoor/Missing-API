@@ -2,7 +2,7 @@ from collections import defaultdict
 from time import perf_counter
 
 from ..contract import (ClassFinding, Finding, InfeasibleWorld, UnknownItem, Witness,
-                        canonical_json, digest)
+                        agent_scope, canonical_json, digest, reviewer_only)
 from .smt import cross_check
 
 
@@ -41,8 +41,14 @@ def witness(worlds, observation):
 
 def verify(model, scope=None, unavailable=()):
     start = perf_counter()
-    scope = sorted(set(scope if scope is not None else
-                       (o.id for o in model.observations if o.in_inventory)))
+    declared = {a.id for a in model.contract.actions}
+    for world in model.worlds:
+        # FrozenModel rejects these on load; this also covers a model built without validation.
+        if set(world.valid_actions) - declared:
+            raise ValueError(f"world {world.id!r} lists actions outside the decision contract")
+    # Default: what the agent's role may call. The service, repair search and offline bundles share this default.
+    scope = sorted(set(scope if scope is not None else agent_scope(model)))
+    what_if = reviewer_only(model, scope)
     unavailable = sorted(set(unavailable))
     unknowns = []
 
@@ -119,8 +125,11 @@ def verify(model, scope=None, unavailable=()):
         verdict = "SUFFICIENT"
         situations = "situation" if count == 1 else "situations"
         headline = f"The agent's tools identify a successful action in {count} reviewed {situations}."
+    if what_if:
+        headline = f"Reviewer what-if, not the agent's view (adds {', '.join(what_if)}): {headline}"
     return Finding(model_digest=digest(model), fixture_id=model.fixture_id, revision=model.revision,
                    scope=scope, unavailable=unavailable, verdict=verdict, headline=headline,
                    unknowns=unknowns, infeasible=infeasible, classes=classes, witnesses=witnesses,
                    policy=policy if not witnesses and verdict != "UNKNOWN" else None,
-                   cross_check=check, worlds_considered=count, elapsed_ms=(perf_counter()-start)*1000)
+                   cross_check=check, worlds_considered=count, elapsed_ms=(perf_counter()-start)*1000,
+                   reviewer_only=what_if)

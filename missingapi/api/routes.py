@@ -161,7 +161,7 @@ def create_app(home=None, *, live_enabled=False, record_live=False, recordings=R
     @app.get("/api/fixtures")
     def list_fixtures(principal: Principal):
         return [{"fixture_id": model.fixture_id, "title": model.title, "summary": model.summary,
-                 "synthetic": model.synthetic} for model in map(fixtures.load, fixtures.list_fixtures())]
+                 "synthetic": model.synthetic} for model in fixtures.valid_models()]
 
     @app.post("/api/demo/reset", response_model=AuditView)
     def reset_demo(principal: Principal):

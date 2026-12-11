@@ -1,8 +1,9 @@
 """Verifier interface (contract 1.0.0). Implementation owned by the verifier lane.
 
 verify(model, scope=None, unavailable=()) -> Finding
-    scope: query ids whose results the agent may use. None means every
-    ObservationSpec with in_inventory=True. Candidate ids may be included.
+    scope: query ids whose results the agent may use. None means contract.agent_scope(model): every
+    ObservationSpec with in_inventory=True that the investigator role may call. Candidate ids may be
+    included. Lookups the role cannot call are reported in Finding.reviewer_only.
 search_repairs(model, base_scope=None, unavailable=(), budget=None) -> RepairReport
     Filters candidates by permission and source availability first, then
     compares declared candidate subsets appended to base_scope.

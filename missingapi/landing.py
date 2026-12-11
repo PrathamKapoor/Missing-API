@@ -13,6 +13,7 @@ import argparse
 import json
 from pathlib import Path
 
+from .contract import agent_scope
 from .fixtures import load
 from .verifier import search_repairs, verify
 
@@ -22,7 +23,7 @@ PASSENGERS = ("ines", "tomas")
 
 
 def _scope(model):
-    return [o.id for o in model.observations if o.in_inventory]
+    return agent_scope(model)
 
 
 def project() -> dict:
