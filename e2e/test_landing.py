@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import re
 
-from playwright.sync_api import Browser, expect
+from playwright.sync_api import Browser, TimeoutError as PlaywrightTimeoutError, expect
 
 BASE_URL = "http://127.0.0.1:8000"
 
@@ -233,6 +233,17 @@ def test_320px_no_overflow(browser: Browser) -> None:
             f"Expected scrollWidth <= 320 after Show architecture, got {scroll_width_after}"
         )
 
+        # Nodes glide to their diagram positions; judge the settled layout, not a frame mid-transition.
+        try:
+            page.wait_for_function(
+                """() => [...document.querySelectorAll('.node, .decision')].every(el => {
+                    const r = el.getBoundingClientRect();
+                    return r.left >= -0.5 && r.right <= 320.5;
+                })""",
+                timeout=2000,
+            )
+        except PlaywrightTimeoutError:
+            pass  # reported with coordinates below
         out_of_bounds = page.evaluate(
             """() => {
                 const bad = [];
