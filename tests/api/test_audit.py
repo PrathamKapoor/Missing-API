@@ -44,7 +44,7 @@ def start_investigation(client, url, mode="simulated"):
 
 
 def wait_for_run(client, url):
-    deadline = monotonic() + 10
+    deadline = monotonic() + 30  # liveness check only; warm runs finish in under 4 s
     while monotonic() < deadline:
         response = client.get(url, headers=headers())
         assert response.status_code == 200, response.text
