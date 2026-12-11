@@ -3,6 +3,8 @@ import { ApiError, api } from './api';
 import type { AuditView, EvidenceWorld, Health, Report, Role, Session } from './api';
 import { ROLE_LABEL, ROLE_PRINCIPAL, MODE_TEXT, Status } from './ui';
 import { Logo } from './brand/Logo';
+import { nextStepCta } from './nextAction';
+import type { Stage } from './nextAction';
 import type { ScopeChange } from './components/WorldStrips';
 import { Ribbons } from './landing/Ribbons';
 import { CaseScreen } from './components/CaseScreen';
@@ -12,7 +14,6 @@ import { RepairScreen } from './components/RepairScreen';
 import { ApprovalScreen } from './components/ApprovalScreen';
 import { ReportScreen } from './components/ReportScreen';
 
-type Stage = 'case' | 'investigation' | 'finding' | 'repairs' | 'approval' | 'report';
 const STAGES: { id: Stage; label: string }[] = [
   { id: 'case', label: 'The decision' },
   { id: 'investigation', label: 'Investigation' },
@@ -27,15 +28,6 @@ const REVIEWERS: Role[] = ['service_owner', 'partner_steward', 'qa'];
 function stageFromHash(): Stage | null {
   const h = window.location.hash.replace('#', '') as Stage;
   return STAGES.some((s) => s.id === h) ? h : null;
-}
-
-function stageForAction(id: string): Stage {
-  if (/answer|clarif|investigat|resume|recover/.test(id)) return 'investigation';
-  if (/verify|finding|checker/.test(id)) return 'finding';
-  if (/repair|reveal|inventory|compare|withdraw/.test(id)) return 'repairs';
-  if (/rehears|approv|release|deny/.test(id)) return 'approval';
-  if (/report/.test(id)) return 'report';
-  return 'case';
 }
 
 function stageSub(stage: Stage, v: AuditView | null): string {
@@ -218,17 +210,20 @@ export default function App() {
   useEffect(() => { if (stage === 'report' && view && !report && !reportError && !busy) void handlers.loadReport(); });
 
   const next = view?.next_action ?? null;
-  const nextNeedsRole = next && ROLES.includes(next.role as Role) && next.role !== role ? (next.role as Role) : null;
+  const cta = next && view ? nextStepCta(next, role, view) : null;
   const doNext = () => {
-    if (!next) return;
-    if (nextNeedsRole) { setRole(nextNeedsRole); setToast({ text: `Now acting as ${ROLE_LABEL[nextNeedsRole]}` }); setStage(stageForAction(next.id)); return; }
-    const s = stageForAction(next.id);
-    if (/investigat|resume/.test(next.id)) return handlers.investigate();
-    if (/repair|compare/.test(next.id) && !view?.repair) return handlers.repairs();
-    if (/rehears/.test(next.id) && view?.repair?.minimal?.[0]) return handlers.rehearse(view.repair.minimal[0].candidates);
-    if (/^release/.test(next.id) && !view?.release) return handlers.release();
-    if (/verify|checker/.test(next.id) && !view?.finding) return handlers.verify();
-    setStage(s);
+    if (!next || !cta || !view) return;
+    if (cta.kind === 'switch-role' && cta.role) {
+      setRole(cta.role); setToast({ text: `Now acting as ${ROLE_LABEL[cta.role]}` }); setStage(cta.stage); return;
+    }
+    switch (cta.runs) {
+      case 'investigate': return handlers.investigate();
+      case 'repairs': return handlers.repairs();
+      case 'rehearse': return handlers.rehearse(view.repair!.minimal[0].candidates);
+      case 'release': return handlers.release();
+      case 'verify': return handlers.verify();
+    }
+    setStage(cta.stage);
   };
 
   return (
@@ -307,9 +302,9 @@ export default function App() {
                   <strong>{next.label}</strong>
                   {next.hint && <span className="hint">{next.hint}</span>}
                 </div>
-                <button className="btn" onClick={doNext} disabled={busy}>
-                  {nextNeedsRole ? `Act as ${ROLE_LABEL[nextNeedsRole].toLowerCase()}` : 'Go'}
-                </button>
+                {cta && !(cta.kind === 'open' && cta.stage === stage) && (
+                  <button className="btn" onClick={doNext} disabled={busy}>{cta.label}</button>
+                )}
               </div>
             )}
             {(() => {
