@@ -90,12 +90,18 @@ export default function LastSeatCase() {
                   <article key={p.id} className="record" aria-label={p.name} data-gets={gets}>
                     <h3>{p.name}</h3>
                     <dl>
-                      <p className="group mono">What the agent sees</p>
+                      <p className="group mono">
+                        What the agent sees
+                        {changes > 0 && <span className="delta" data-d="same"> · <span aria-hidden="true">= </span>unchanged</span>}
+                      </p>
                       <Fact label="Seats left on NV 417" value={String(seats)} />
                       <Fact label="Disruption status" value={status[p.id]} />
                       <Fact label="Loyalty tier" value={tier[p.id]} />
                       <Fact label="Booked" value={firstBooker === p.id ? 'first' : 'second'} />
-                      <p className="group mono">Only reviewers see</p>
+                      <p className="group mono">
+                        Only reviewers see
+                        {changes > 0 && <span className="delta" data-d="diff"> · <span aria-hidden="true">≠ </span>changed</span>}
+                      </p>
                       <Fact
                         key={`b-${changes}`}
                         label="Coastline backup"

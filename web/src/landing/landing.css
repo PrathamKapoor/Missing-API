@@ -615,6 +615,16 @@ html[data-view='landing'] body {
 .record .group:first-child {
   margin-top: 0;
 }
+.record .delta {
+  font-weight: 600;
+}
+.record .delta[data-d='same'] {
+  color: #3b4654;
+}
+.record .delta[data-d='diff'] {
+  color: var(--lp-sea-deep);
+}
+
 .fact {
   display: flex;
   justify-content: space-between;
