@@ -100,8 +100,7 @@ export function InvestigationScreen({ view, role, busy, onInvestigate, onAnswer,
           )}
           <div className="btn-row">
             <label className="fine" htmlFor="fault-src">Source</label>
-            <select id="fault-src" value={faultSource} onChange={(e) => setFaultSource(e.target.value)}
-              style={{ font: 'inherit', padding: '8px', borderRadius: 6, maxWidth: '100%' }}>
+            <select id="fault-src" value={faultSource} onChange={(e) => setFaultSource(e.target.value)}>
               {faultSources.map((f) => <option key={f.id} value={f.id}>{f.label}</option>)}
             </select>
             <button className="btn secondary small" disabled={busy || role !== 'qa' || !faultSource} onClick={() => onFault(faultSource, 'timeout')}>

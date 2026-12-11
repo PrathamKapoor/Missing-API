@@ -9,6 +9,7 @@ interface Props {
   evidenceError?: string | null;
 }
 
+/** Lookups the finding gained or lost since the previous check of the same audit. */
 const COLS = 'minmax(170px, 1.1fr) minmax(200px, 1.4fr) minmax(170px, 1fr) minmax(170px, 1fr)';
 
 /** Truth keys whose values differ between the worlds of one class. Object values are left to the details view. */
@@ -30,6 +31,8 @@ export function WorldStrips({ view, finding, worlds, evidenceError }: Props) {
   return (
     <div>
       {groups.map(({ cls }, gi) => {
+        // Situations are numbered across every group, so each one keeps a distinct number.
+        const firstNumber = groups.slice(0, gi).reduce((n, g) => n + g.cls.world_ids.length, 0) + 1;
         const ws = cls.world_ids.map((id) => byId.get(id)).filter(Boolean) as EvidenceWorld[];
         const diff = worlds ? differingKeys(ws) : [];
         const n = cls.world_ids.length || cls.world_count || 0;
@@ -77,8 +80,8 @@ export function WorldStrips({ view, finding, worlds, evidenceError }: Props) {
             <div className="strip-scroller">
               <div className="strip-header" style={{ gridTemplateColumns: COLS }} aria-hidden="true">
                 <div>Situation</div>
-                <div>What the agent's tools return (identical in each row)</div>
-                <div>Fact that differs (hidden from the agent)</div>
+                <div>What the agent's tools return (same in every row)</div>
+                <div className="hl">≠ The fact that differs (hidden from the agent)</div>
                 <div>Actions that work</div>
               </div>
               <AnimatedContent
@@ -98,7 +101,7 @@ export function WorldStrips({ view, finding, worlds, evidenceError }: Props) {
                   return (
                     <div className="strip" role="listitem" data-s={cls.status} data-witness={inWitness.has(wid) && n > inWitness.size ? 'true' : undefined} key={wid} style={{ gridTemplateColumns: COLS }}>
                       <div>
-                        <span className="cell-label">Situation {i + 1}{inWitness.has(wid) && n > inWitness.size ? ' · smallest example' : ''}</span>
+                        <span className="cell-label">Situation {firstNumber + i}{inWitness.has(wid) && n > inWitness.size ? ' · smallest example' : ''}</span>
                         <span className="world-name">{w?.label ?? 'Hidden situation'}</span>
                       </div>
                       <div className="same">

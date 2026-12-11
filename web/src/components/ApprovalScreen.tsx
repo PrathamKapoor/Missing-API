@@ -77,8 +77,9 @@ export function ApprovalScreen({ view, worlds, role, busy, onApprove, onRelease,
                 </ul>
               </div>
             )}
-            {reh.trace && reh.trace.length > 0 && (
-              <div className="table-wrap panel" style={{ padding: 0 }}>
+            {reh.trace && reh.trace.length > 0 && (<>
+              <p className="scroll-cue" aria-hidden="true">Scroll the table sideways for every column →</p>
+              <div className="table-wrap panel" style={{ padding: 0 }} tabIndex={0} role="region" aria-label="Rehearsal results">
                 <table className="data">
                   {(() => {
                     const order = [...new Set(reh.trace.map((t) => t.world_id))];
@@ -103,7 +104,7 @@ export function ApprovalScreen({ view, worlds, role, busy, onApprove, onRelease,
                   })()}
                 </table>
               </div>
-            )}
+            </>)}
             {reh.contract_draft && (
               <details className="panel">
                 <summary><strong>Proposed query contract for the partner</strong></summary>

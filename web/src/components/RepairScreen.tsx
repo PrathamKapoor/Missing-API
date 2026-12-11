@@ -130,7 +130,8 @@ export function RepairScreen({ view, role, busy, onReveal, onRepairs, onRehearse
 
           <section className="section">
             <h3 style={{ marginBottom: 8 }}>Every candidate and why it was kept or rejected</h3>
-            <div className="table-wrap panel" style={{ padding: 0 }}>
+            <p className="scroll-cue" aria-hidden="true">Scroll the table sideways for every column →</p>
+            <div className="table-wrap panel" style={{ padding: 0 }} tabIndex={0} role="region" aria-label="Candidate queries">
               <table className="data">
                 <thead><tr><th>Candidate query</th><th>Cost</th><th>Fields shared</th><th>Decision</th><th>Alone</th><th></th></tr></thead>
                 <tbody>

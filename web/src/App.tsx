@@ -2,6 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { ApiError, api } from './api';
 import type { AuditView, EvidenceWorld, Health, Report, Role, Session } from './api';
 import { ROLE_LABEL, ROLE_PRINCIPAL, MODE_TEXT, Status } from './ui';
+import { Logo } from './brand/Logo';
+import { Ribbons } from './landing/Ribbons';
 import { CaseScreen } from './components/CaseScreen';
 import { InvestigationScreen } from './components/InvestigationScreen';
 import { FindingScreen } from './components/FindingScreen';
@@ -41,7 +43,7 @@ function stageSub(stage: Stage, v: AuditView | null): string {
     case 'case': return v.contract.success_criteria === 'approved' ? 'Contract approved' : 'Needs review';
     case 'investigation': {
       const open = v.clarifications.filter((c) => c.status === 'open').length;
-      return open ? 'Question waiting' : v.timeline.length ? `${v.timeline.length} steps` : 'Not started';
+      return open ? 'Question waiting' : v.timeline.length ? `${v.timeline.length} step${v.timeline.length === 1 ? '' : 's'}` : 'Not started';
     }
     case 'finding': return v.finding ? v.finding.verdict.replace(/_/g, ' ').toLowerCase() : 'Not checked';
     case 'repairs': return v.proposal.status === 'withdrawn' ? 'Withdrawn' : v.repair ? v.repair.verdict.replace(/_/g, ' ').toLowerCase() : 'Not compared';
@@ -146,6 +148,7 @@ export default function App() {
 
   useEffect(() => { setReport(null); setReportError(null); }, [view?.revision, view?.state]);
 
+
   const run = useCallback(async (label: string, fn: () => Promise<unknown>, after?: (v: AuditView | null) => void) => {
     setBusy(true);
     try {
@@ -211,34 +214,43 @@ export default function App() {
   };
 
   return (
-    <>
+    <div className="ma-root wb">
       <a className="skip-link" href="#main">Skip to the investigation</a>
-      <header className="topbar">
-        <a className="brand" href="/" title="Back to the overview">The Missing API<small>evidence workbench</small></a>
-        {view && <span className="fine" style={{ color: '#c9d4df' }}>{view.title}</span>}
-        <span className="spacer" />
-        {view && (
-          <span className="mode-pill" data-mode={view.mode} title={view.mode_detail}>
-            <span className="mode-dot" aria-hidden="true" />
-            <b>{MODE_TEXT[view.mode] ?? view.mode}</b>
-          </span>
-        )}
-        <label className="role-picker">
-          Acting as
-          <select value={role} onChange={(e) => setRole(e.target.value as Role)} aria-label="Acting as role">
-            {ROLES.map((r) => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}
-          </select>
-        </label>
-        {view && <button className="btn secondary small" style={{ color: '#fff', borderColor: '#5d6b7a' }} onClick={resetDemo} disabled={busy}>Reset demo</button>}
+      <header className="ma-nav wb-nav">
+        <div className="ma-nav__bar wb-bar">
+          <Ribbons className="wb-bar__ribbon" tone="red" blur={7} band={46} angle={118}
+            mask="linear-gradient(90deg, transparent 52%, #000 78%, #000 92%, transparent)" />
+          <Logo className="brand" />
+          <div className="wb-bar__place">
+            <span className="kicker">Workbench</span>
+            {view && <span className="wb-bar__case">{view.title}</span>}
+          </div>
+          <div className="wb-bar__right">
+            {view && (
+              <span className="mode-pill" data-mode={view.mode} title={view.mode_detail}>
+                <span className="mode-dot" aria-hidden="true" />
+                <b>{MODE_TEXT[view.mode] ?? view.mode}</b>
+              </span>
+            )}
+            <label className="role-picker">
+              Acting as
+              <select value={role} onChange={(e) => setRole(e.target.value as Role)} aria-label="Acting as role">
+                {ROLES.map((r) => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}
+              </select>
+            </label>
+            {view && <button className="btn secondary small" onClick={resetDemo} disabled={busy}>Reset demo</button>}
+          </div>
+        </div>
       </header>
 
-      {loadState === 'loading' && <div className="layout"><p className="muted" role="status">Loading the case…</p></div>}
+      {loadState === 'loading' && <div className="layout" style={{ display: 'block' }}><p className="loading" role="status">Loading the case…</p></div>}
 
       {loadState === 'error' && (
         <div className="layout" style={{ display: 'block' }}>
-          <div className="empty">
+          <div className="empty" role="alert">
+            <span className="kicker">Service unavailable</span>
             <h1>The audit service is not answering</h1>
-            <p className="lede" style={{ marginBottom: 16 }}>{loadError} Start it with the launch command in the README, then try again.</p>
+            <p className="lede">{loadError} Start it with the launch command in the README, then try again.</p>
             <button className="btn" onClick={() => void boot()}>Try again</button>
           </div>
         </div>
@@ -247,8 +259,9 @@ export default function App() {
       {loadState === 'empty' && (
         <div className="layout" style={{ display: 'block' }}>
           <div className="empty">
-            <h1>No case is open</h1>
-            <p className="lede" style={{ marginBottom: 16 }}>Load the synthetic airline case: two passengers, one seat, and a partner whose records may or may not matter.</p>
+            <span className="kicker">No case open</span>
+            <h1>Start with the last seat</h1>
+            <p className="lede">Load the synthetic airline case: two passengers, one seat, and a partner whose records may or may not matter.</p>
             <button className="btn" onClick={resetDemo} disabled={busy}>Start the demo case</button>
           </div>
         </div>
@@ -268,13 +281,13 @@ export default function App() {
               ))}
             </ol>
           </nav>
-          <main id="main" ref={mainRef} tabIndex={-1} style={{ outline: 'none' }}>
+          <main id="main" ref={mainRef} tabIndex={-1}>
             {next && (
               <div className="next-bar" role="region" aria-label="Next step">
                 <div className="what">
-                  <small>Next step{next.role ? ` for ${ROLE_LABEL[next.role] ?? next.role}` : ''}</small>
+                  <span className="kicker kicker--accent">Next step{next.role ? ` · ${ROLE_LABEL[next.role] ?? next.role}` : ''}</span>
                   <strong>{next.label}</strong>
-                  {next.hint && <small>{next.hint}</small>}
+                  {next.hint && <span className="hint">{next.hint}</span>}
                 </div>
                 <button className="btn" onClick={doNext} disabled={busy}>
                   {nextNeedsRole ? `Act as ${ROLE_LABEL[nextNeedsRole].toLowerCase()}` : 'Go'}
@@ -310,7 +323,7 @@ export default function App() {
             {stage === 'approval' && <ApprovalScreen view={view} worlds={worlds} role={role} busy={busy} onApprove={handlers.approve} onRelease={handlers.release} onRehearse={handlers.rehearse} />}
             {stage === 'report' && <ReportScreen session={session} view={view} report={report} reportError={reportError} onLoad={handlers.loadReport} busy={busy} />}
             {health && (
-              <footer className="fine" style={{ marginTop: 48, borderTop: '1px solid var(--rule)', paddingTop: 12 }}>
+              <footer className="fine wb-footer">
                 Investigator route: {health.routes.investigator.provider}{health.routes.investigator.model ? ` (${health.routes.investigator.model})` : ''}, {health.routes.investigator.available ? 'available' : 'unavailable'}. {health.routes.investigator.detail}
                 {' '}TrueForge runtime: {health.routes.trueforge.available ? 'available' : 'not available'}. {health.routes.trueforge.detail} Schema {health.schema_version}. Revision {view.revision}.
               </footer>
@@ -320,6 +333,6 @@ export default function App() {
       )}
 
       {toast && <div className="toast" role="status" aria-live="polite" data-tone={toast.tone}>{toast.text}</div>}
-    </>
+    </div>
   );
 }

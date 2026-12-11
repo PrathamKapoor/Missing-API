@@ -24,7 +24,7 @@ export function CaseScreen({ view, onInvestigate, busy, canInvestigate }: Props)
     <div>
       <div className="case-hero">
         <p className="synthetic-note">Synthetic case. The airline, partner, passengers and policy are fictional.</p>
-        <h1 style={{ marginTop: 16 }}>{c.question}</h1>
+        <h1>{c.question}</h1>
         <p className="question-meta">Goal set by the owner: {c.objective.charAt(0).toLowerCase() + c.objective.slice(1)}</p>
       </div>
 
@@ -37,8 +37,8 @@ export function CaseScreen({ view, onInvestigate, busy, canInvestigate }: Props)
               <div className="pax" key={a.id}>
                 <div className="initials" aria-hidden="true">{initials(who)}</div>
                 <div>
-                  <strong style={{ display: 'block' }}>{who}</strong>
-                  <span className="fine">{a.label}</span>
+                  <span className="who">{who}</span>
+                  <span className="what">{a.label}</span>
                 </div>
               </div>
             );
@@ -49,7 +49,7 @@ export function CaseScreen({ view, onInvestigate, busy, canInvestigate }: Props)
           a prior question: could anyone have chosen correctly with the information the agent is allowed to see?
         </p>
         <div className="btn-row" style={{ marginTop: 20 }}>
-          <button className="btn" onClick={onInvestigate} disabled={busy || !canInvestigate}>
+          <button className="btn secondary" onClick={onInvestigate} disabled={busy || !canInvestigate}>
             {started ? 'Continue the investigation' : 'Investigate this decision'}
           </button>
           {!canInvestigate && <span className="fine">Switch the role to investigator to start the agent.</span>}
