@@ -12,8 +12,8 @@ const TONES: Record<Tone, [string, string, string]> = {
   blue: ["rgb(24, 120, 250)", "rgb(80, 215, 255)", "rgb(8, 36, 170)"],
 };
 
-const GRAIN =
-  "url(\"data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .55 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>\")";
+/** The grain lives in the shared theme (--ma-grain) so the workbench uses the same texture. */
+const GRAIN = "var(--ma-grain)";
 
 export function Ribbons({
   className,

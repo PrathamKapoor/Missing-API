@@ -1,0 +1,60 @@
+/*
+  Shared theme for the landing page and the workbench. The values are the ones the landing page shipped with;
+  the landing page reads them through its .ma-root rules and the workbench through .wb.
+*/
+@import '@fontsource-variable/inter';
+@import '@fontsource-variable/geist-mono';
+@import '@fontsource-variable/jetbrains-mono';
+@import '@fontsource/archivo/500.css';
+@import '@fontsource/archivo/600.css';
+@import '@fontsource/archivo/700.css';
+
+:root {
+  /* type */
+  --ma-font-inter: 'Inter Variable';
+  --ma-font-geist-mono: 'Geist Mono Variable';
+  --ma-font-jetbrains: 'JetBrains Mono Variable';
+  --ma-sans: var(--ma-font-inter), "Inter", ui-sans-serif, system-ui, sans-serif;
+  --ma-display: 'Archivo', 'Segoe UI', system-ui, sans-serif;
+  --ma-mono: var(--ma-font-geist-mono), ui-monospace, monospace;
+  --ma-mono-jb: var(--ma-font-jetbrains), ui-monospace, monospace;
+
+  /* surfaces */
+  --ma-bg: #07080a;
+  --ma-surface: #0c0d0f;
+  --ma-glass: linear-gradient(137deg, rgba(17, 18, 20, 0.75) 4.87%, rgba(12, 13, 15, 0.9) 75.88%);
+  --ma-glass-solid: linear-gradient(137deg, #111214 4.87%, #0c0d0f 75.88%);
+  --ma-border: rgba(255, 255, 255, 0.06);
+  --ma-border-strong: rgba(255, 255, 255, 0.1);
+  --ma-highlight: rgba(255, 255, 255, 0.15) 0 1px 1px 0 inset;
+  --ma-line: #1b1c1e;
+
+  /* ink */
+  --ma-ink: #ffffff;
+  --ma-grey-1: #9c9c9d;
+  --ma-grey-2: #6a6b6c;
+  --ma-grey-3: #434345;
+
+  /* brand accent and the light primary button */
+  --ma-red: #ff6363;
+  --ma-focus: rgba(255, 99, 99, 0.7);
+  --ma-btn-bg: #e6e6e6;
+  --ma-btn-bg-hover: #ffffff;
+  --ma-btn-ink: #2f3031;
+  --ma-btn-shadow:
+    rgba(0, 0, 0, 0.5) 0 0 0 2px,
+    rgba(255, 255, 255, 0.19) 0 0 14px 0,
+    rgba(0, 0, 0, 0.2) 0 -1px 0.4px 0 inset,
+    #fff 0 1px 0.4px 0 inset;
+
+  /* texture: the ribbons' dark grain, and a light grain for charcoal surfaces */
+  --ma-grain: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .55 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+  --ma-grain-light: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .55 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+
+  /* shape */
+  --ma-radius-bar: 16px;
+  --ma-radius-panel: 12px;
+  --ma-radius-btn: 8px;
+  --ma-container: 1204px;
+  --ma-bar-height: 76px;
+}
