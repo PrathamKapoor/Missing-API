@@ -1,6 +1,6 @@
 import { HeroCanvas } from "./HeroCanvas";
 import { ArrowRightIcon, WorkbenchIcon } from "./Icons";
-import { WORKBENCH } from "./content";
+import { JUDGE, WORKBENCH } from "./content";
 
 /** Primary action: the workbench button and two short lines about how the demo runs. */
 export function WorkbenchBlock() {
@@ -27,11 +27,19 @@ export function Hero() {
       <div className="ma-hero__content">
         <h1>Could the agent have known?</h1>
         <p className="ma-hero__sub">
-          The Missing API shows when two decisions look identical to an AI and tests which permitted lookup would tell
-          them apart.
+          Missing API checks whether an AI agent had the information it needed to make a decision and shows what could
+          resolve the gap.
         </p>
         <div className="ma-hero__cta">
-          <WorkbenchBlock />
+          <a href={WORKBENCH} className="ma-btn-light">
+            <WorkbenchIcon />
+            Open the workbench
+          </a>
+          <p className="ma-hero__meta" data-ribbon-clear>Recorded mode by default · no API key</p>
+          <div className="ma-hero__paths" data-ribbon-clear>
+            <a href="#example">See an example</a>
+            <a href={JUDGE}>Try the interactive walkthrough</a>
+          </div>
         </div>
         <a href="#modes" className="ma-pill-news">
           Live mode: Gemini with --live

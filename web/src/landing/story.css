@@ -1,0 +1,138 @@
+/* Homepage explanation: refund example, use cases, how it works, FAQ. Same tokens and rhythm as the case
+   and evidence sections in landing.css. */
+.ma-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* ---------- refund example ---------- */
+.ma-story { padding: 136px 24px 120px; background: #000; overflow: hidden; }
+.ma-story__wash { left: 10%; right: -20%; top: 18%; bottom: 0; opacity: 0.6; }
+.ma-story__inner { max-width: 1080px; margin: 0 auto; }
+.ma-story__scene {
+  display: flex; flex-wrap: wrap; gap: 8px 0; margin: 8px 0 0; padding: 0; list-style: none;
+  font-size: 18px; line-height: 1.5; color: var(--ma-grey-1);
+}
+.ma-story__scene li + li::before { content: "→"; margin: 0 14px; color: var(--ma-grey-3); }
+.ma-story__scene b { color: var(--ma-red); font-weight: 600; font-family: var(--ma-mono); font-size: 16px; }
+.ma-story__q { margin: 28px 0 0; font-size: 56px; line-height: 1.04; letter-spacing: -0.025em; font-weight: 600; color: #fff; }
+.ma-story__lead { margin: 18px 0 0; max-width: 620px; font-size: 18px; line-height: 1.5; color: var(--ma-grey-1); }
+
+.ma-story__pair { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 48px; }
+.ma-story__card {
+  position: relative; padding: 28px 28px 24px; border-radius: 16px;
+  background: linear-gradient(180deg, rgba(255,255,255,.045), rgba(255,255,255,.015));
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,.1);
+}
+.ma-story__n { font-family: var(--ma-mono); font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ma-grey-2); }
+.ma-story__card h3 { margin: 10px 0 0; font-size: 26px; font-weight: 600; letter-spacing: -0.01em; color: #fff; }
+.ma-story__card > p { margin: 10px 0 0; font-size: 15px; line-height: 1.5; color: var(--ma-grey-1); }
+.ma-story__outcomes { margin: 22px 0 0; border-top: 1px solid rgba(255,255,255,.1); }
+.ma-story__outcome { display: grid; grid-template-columns: 112px 1fr; gap: 12px; padding: 12px 0; border-bottom: 1px solid rgba(255,255,255,.07); }
+.ma-story__outcome dt { font-family: var(--ma-mono); font-size: 12px; letter-spacing: 0.04em; text-transform: uppercase; color: var(--ma-grey-2); padding-top: 2px; }
+.ma-story__outcome dd { margin: 0; display: flex; gap: 10px; font-size: 15px; font-weight: 500; }
+.ma-story__outcome[data-good="true"] dd { color: #5fd39a; }
+.ma-story__outcome[data-good="false"] dd { color: #ff9157; }
+.ma-story__resolve {
+  display: grid; gap: 4px; margin-top: 18px; padding: 14px 16px; border-radius: 10px;
+  background: rgba(255, 99, 99, 0.07); box-shadow: inset 2px 0 0 var(--ma-red);
+  animation: ma-story-in 0.45s ease-out both;
+}
+.ma-story__resolve[hidden] { display: none; }
+.ma-story__rlabel { font-family: var(--ma-mono); font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ma-grey-1); }
+.ma-story__resolve b { font-size: 18px; color: #fff; }
+.ma-story__action { font-size: 15px; color: #d6d6d7; }
+@keyframes ma-story-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
+.ma-story__check { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px; margin-top: 28px; }
+.ma-story__check .ma-btn-light { border: 0; cursor: pointer; font-family: inherit; }
+.ma-story__check p { flex: 1 1 320px; margin: 0; font-size: 15px; line-height: 1.5; color: var(--ma-grey-1); }
+.ma-story__foot { margin-top: 36px; font-size: 14px; line-height: 1.6; color: var(--ma-grey-2); }
+.ma-story__foot .ma-case__link { margin-top: 0; font-size: 16px; }
+
+/* ---------- use cases ---------- */
+.ma-uses { padding: 120px 24px; background: #000; }
+.ma-uses__inner { max-width: 1080px; margin: 0 auto; }
+.ma-uses h2, .ma-how h2, .ma-faq h2 { margin: 0; max-width: 720px; font-size: 40px; line-height: 1.12; letter-spacing: -0.02em; font-weight: 600; color: #fff; }
+.ma-uses__grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 48px; }
+.ma-uses__card { padding: 26px 28px; border-radius: 16px; box-shadow: inset 0 0 0 1px rgba(255,255,255,.1); background: rgba(255,255,255,.02); }
+.ma-uses__card h3 { margin: 0; font-size: 22px; font-weight: 600; color: #fff; }
+.ma-uses__card dl { margin: 18px 0 0; }
+.ma-uses__card dl > div { display: grid; grid-template-columns: 150px 1fr; gap: 12px; padding: 12px 0; border-top: 1px solid rgba(255,255,255,.08); }
+.ma-uses__card dt { font-family: var(--ma-mono); font-size: 12px; letter-spacing: 0.04em; text-transform: uppercase; color: var(--ma-grey-2); padding-top: 2px; }
+.ma-uses__card dd { margin: 0; font-size: 15px; line-height: 1.5; color: var(--ma-grey-1); }
+.ma-uses__card dl > div[data-k="What they can't tell"] dd { color: #f2c14e; }
+.ma-uses__card dl > div[data-k="What lets them act"] dd { color: #fff; }
+.ma-uses__outcome { margin: 16px 0 0; font-size: 14px; color: #d6d6d7; }
+.ma-uses__outcome span { margin-right: 8px; padding: 3px 8px; border-radius: 999px; font-family: var(--ma-mono); font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ma-grey-1); box-shadow: inset 0 0 0 1px rgba(255,255,255,.16); }
+
+/* ---------- how it works ---------- */
+.ma-how { padding: 120px 24px; background: #000; }
+.ma-how__inner { max-width: 1080px; margin: 0 auto; }
+.ma-how__steps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0; margin: 48px 0 0; padding: 0; list-style: none; border-top: 1px solid rgba(255,255,255,.16); }
+.ma-how__steps li { padding: 22px 24px 8px 0; }
+.ma-how__steps li + li { padding-left: 24px; border-left: 1px solid rgba(255,255,255,.08); }
+.ma-how__n { font-family: var(--ma-mono); font-size: 12px; color: var(--ma-red); }
+.ma-how__steps h3 { margin: 12px 0 0; font-size: 18px; font-weight: 600; line-height: 1.3; color: #fff; }
+.ma-how__steps p { margin: 10px 0 0; font-size: 15px; line-height: 1.5; color: var(--ma-grey-1); }
+.ma-how__sub { margin: 64px 0 0; font-family: var(--ma-mono); font-size: 12px; font-weight: 400; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ma-grey-1); }
+.ma-how__pay { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin: 16px 0 0; padding: 0; list-style: none; }
+.ma-how__pay li { display: grid; gap: 8px; padding: 18px 20px; border-radius: 12px; box-shadow: inset 0 0 0 1px rgba(255,255,255,.1); }
+.ma-how__pay b { font-size: 16px; font-weight: 600; color: #fff; }
+.ma-how__pay span { font-size: 14px; line-height: 1.5; color: var(--ma-grey-1); }
+
+/* ---------- FAQ ---------- */
+.ma-faq { padding: 140px 24px 120px; background: #000; }
+.ma-faq__inner { max-width: 820px; margin: 0 auto; }
+.ma-faq__list { margin-top: 40px; border-top: 1px solid rgba(255,255,255,.16); }
+.ma-faq__item { border-bottom: 1px solid rgba(255,255,255,.1); }
+.ma-faq__item h3 { margin: 0; font: inherit; }
+.ma-faq__item button {
+  display: flex; width: 100%; align-items: center; justify-content: space-between; gap: 16px;
+  padding: 20px 0; border: 0; background: none; cursor: pointer; text-align: left;
+  font: 500 18px/1.35 var(--ma-sans); color: #fff;
+}
+.ma-faq__item button:hover { color: #ffd6d6; }
+.ma-faq__icon { position: relative; flex: none; width: 14px; height: 14px; }
+.ma-faq__icon::before, .ma-faq__icon::after { content: ""; position: absolute; left: 0; top: 6px; width: 14px; height: 2px; border-radius: 1px; background: var(--ma-grey-1); transition: transform 0.2s ease; }
+.ma-faq__icon::after { transform: rotate(90deg); }
+.ma-faq__item[data-open="true"] .ma-faq__icon::after { transform: rotate(0deg); }
+.ma-faq__item[data-open="true"] .ma-faq__icon::before { background: var(--ma-red); }
+.ma-faq__a { padding: 0 32px 22px 0; }
+.ma-faq__a[hidden] { display: none; }
+.ma-faq__a p { margin: 0; font-size: 16px; line-height: 1.6; color: var(--ma-grey-1); }
+.ma-faq__a p + p { margin-top: 12px; }
+.ma-faq__more { margin-top: 28px; }
+
+/* hero: the example and walkthrough paths under the workbench button */
+.ma-hero__paths { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 24px; margin-top: 14px; }
+.ma-hero__paths a { font-size: 14px; font-weight: 500; color: #fff; text-decoration: underline; text-decoration-color: var(--ma-red); text-underline-offset: 4px; }
+
+@media (max-width: 900px) {
+  .ma-how__steps { grid-template-columns: 1fr 1fr; }
+  .ma-how__steps li:nth-child(3) { padding-left: 0; border-left: 0; }
+  .ma-how__pay { grid-template-columns: 1fr 1fr; }
+}
+@media (max-width: 760px) {
+  .ma-story { padding: 88px 20px 80px; }
+  .ma-story__scene { display: block; font-size: 16px; }
+  .ma-story__scene li + li::before { content: none; }
+  .ma-story__scene li { padding-left: 18px; position: relative; }
+  .ma-story__scene li::after { content: ""; position: absolute; left: 0; top: 0.7em; width: 6px; height: 1px; background: var(--ma-grey-2); }
+  .ma-story__q { font-size: 36px; }
+  .ma-story__lead { font-size: 16px; }
+  .ma-story__pair, .ma-uses__grid { grid-template-columns: 1fr; margin-top: 32px; }
+  .ma-story__card, .ma-uses__card { padding: 22px 20px; }
+  .ma-story__outcome { grid-template-columns: 96px 1fr; }
+  .ma-uses, .ma-how { padding: 80px 20px; }
+  .ma-faq { padding: 88px 20px 80px; }
+  .ma-uses h2, .ma-how h2, .ma-faq h2 { font-size: 28px; }
+  .ma-uses__card dl > div { grid-template-columns: 1fr; gap: 4px; }
+  .ma-how__steps, .ma-how__pay { grid-template-columns: 1fr; }
+  .ma-how__steps li, .ma-how__steps li + li { padding: 18px 0 6px; border-left: 0; }
+  .ma-how__steps li + li { border-top: 1px solid rgba(255,255,255,.08); }
+  .ma-faq__item button { font-size: 16px; }
+  .ma-faq__a { padding-right: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ma-story__resolve { animation: none; }
+  .ma-faq__icon::before, .ma-faq__icon::after { transition: none; }
+}
+

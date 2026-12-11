@@ -4,8 +4,10 @@ import { FeatureShowcase } from './FeatureShowcase';
 import { Hero } from './Hero';
 import { Architecture, Cta, LastSeatCase, Modes, Replay, SiteFooter, Values, Withdrawal } from './Sections';
 import { SiteNav } from './SiteNav';
+import { Faq, HowItWorks, RefundExample, UseCases } from './Story';
 import { Verdicts } from './Verdicts';
 import './landing.css';
+import './story.css';
 
 export default function Landing() {
   // In-page links should move keyboard focus along with the scroll position.
@@ -17,6 +19,14 @@ export default function Landing() {
       target.focus({ preventScroll: true });
     };
     window.addEventListener('hashchange', onHash);
+    // A direct visit to /#faq arrives before the sections exist, so the browser cannot scroll there by itself.
+    if (window.location.hash) {
+      const target = document.getElementById(window.location.hash.slice(1));
+      if (target) {
+        target.scrollIntoView();
+        onHash();
+      }
+    }
     return () => window.removeEventListener('hashchange', onHash);
   }, []);
 
@@ -28,6 +38,9 @@ export default function Landing() {
       <SiteNav />
       <main id="main">
         <Hero />
+        <RefundExample />
+        <UseCases />
+        <HowItWorks />
         <LastSeatCase />
         <FeatureShowcase />
         <Values />
@@ -37,6 +50,7 @@ export default function Landing() {
         <Replay />
         <Withdrawal />
         <Architecture />
+        <Faq />
         <Cta />
       </main>
       <SiteFooter />
