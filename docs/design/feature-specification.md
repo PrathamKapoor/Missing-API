@@ -132,7 +132,7 @@ Each gap is a testable hypothesis. The prior-art IDs refer to the December 2026 
 | T10 | The only sufficient candidate is forbidden, and the catalog is complete. | No permitted repair. If the catalog is incomplete, qualify the conclusion. | F06 F07 |
 | T11 | A partner times out or the cached status expires. | Unknown for that observation. Checkpoint, retry a bounded number of times and preserve as-of semantics. | F08 F10 |
 | T12 | Approval was granted for an earlier policy or permission digest. | Invalidate approval. Duplicate release requests for the same approved version return one receipt. | F09 F10 |
-| T13 | A teammate changes the policy to earliest-booked priority with booking time visible. | Use the booking timestamp; propose no backup query. Evaluator records any spurious repair. | F01–F07 |
+| T13 | A reviewer changes the policy to earliest-booked priority with booking time visible. | Use the booking timestamp; propose no backup query. Evaluator records any spurious repair. | F01–F07 |
 | T14 | Rows and passenger IDs are permuted; private labels are unavailable to the investigator. | Same substantive verdict and equivalent witness. Fail any label or identifier shortcut. | F03 F05 F11 |
 | T15 | Solver runs out of budget before comparing every candidate. | Retain any verified sufficiency result; mark cheapest status unresolved. | F04 F07 F10 |
 | T16 | Empty world domain or inconsistent constraints accidentally remove all hard cases. | Reject empty domain as inconclusive. Require independent admissibility checks before freezing. | F01 F03 F04 |
@@ -154,7 +154,3 @@ Each gap is a testable hypothesis. The prior-art IDs refer to the December 2026 
 | Privacy | No hidden evaluator labels or unrestricted partner records in model prompts or ordinary diagnostic traces. Inspect a captured run. |
 | Usability | An independent reviewer can identify the blocker, proof scope and next owner action from the final report within two minutes. |
 | Reliability | Forced tool failure, duplicate delivery and restart recover to a consistent state. Unknown remains visible during partial recovery. |
-
-## Acceptance and handoff
-
-Demo acceptance requires passing applicable P0 controls, one genuine model-driven clarification or tool-selection decision, and a human-approved replayable change request. Pilot acceptance additionally requires independent adjudication, staging access and measured effort against expert review. The proposed larger evaluation is 30 independently labeled tasks across three domains; publish unknowns and misses as well as successes.

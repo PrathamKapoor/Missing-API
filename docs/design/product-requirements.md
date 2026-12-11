@@ -50,27 +50,12 @@ The audit brings together the business rule, current tool inventory, ground trut
 5. The owners review the evidence, approve or deny the change request (F09). Failure or revision changes create visible checkpoints and invalidate affected claims (F10).
 6. Independent staging follows in a pilot (F11). Adaptive histories and probabilistic decisions require separate research (F12).
 
-### 6. What the hackathon must demonstrate
+### 6. Feasibility, viability and limits
 
-Use Code Relay’s Engineering & Incident Response sub-track. Frame this as investigating a failed agent decision. The opening screen asks who should get the seat. Then show the shared tool evidence, both hidden-world outcomes and one checkable repair. Reveal a permitted existing lookup and have the system withdraw the proposed API. Force a source timeout, show its effect on the verdict, resume on evidence recovery and demonstrate live human approval of the change request. Close with a report that a reviewer can act on within two minutes. Proposed agent patterns: tool use, context management with source references, resumable execution, and human approval. See the [organizer’s track and submission guidance](https://code-relay-5.0.webnd-iitbbs.in/event).
-
-**Independent originality check.** A teammate writes a second policy and fixture before seeing the solver output. They privately retain expected verdicts and admissible actions for evaluation. The system may read the reviewed business rule and source definitions; withheld labels never reach the model or candidate generator. If the alternative policy awards the seat by booking order, an existing timestamp should be sufficient. A one-size-fits-all partner query fails the demonstration.
-
-### 7. Feasibility, viability and limits
-
-The existing research harness passed 12 authored synthetic controls; Z3 and an independent set-intersection check agreed on 26 candidate subsets. This supports a small verifier. Agent investigation, faithful policy modeling, approval workflow, independent holdouts and customer value remain to be demonstrated. See the companion research report for the 33-source review and code register.
+The existing research harness passed 12 authored synthetic controls; Z3 and an independent set-intersection check agreed on 26 candidate subsets. This supports a small verifier. Agent investigation, faithful policy modeling, approval workflow, independent holdouts and customer value remain to be demonstrated.
 
 Start with stable, read-only observations and one terminal decision. The proposed ceiling of 12 candidate queries yields at most 4,096 subsets before pruning. Runtime also depends on worlds, actions and observations; enforce explicit budgets. Outcomes are conditional on declared knowledge, authority, semantics and time. A minimum among reviewed candidates says nothing about an unseen partner service. Privacy cannot be estimated solely by counting fields or bits.
 
 **Commercial viability.** Offer one cross-team audit around a disputed failure. Require a sponsor with access to both the workflow owner and data steward. Measure hours to resolution, avoided unnecessary integrations, fields disclosed, findings independently reproduced, and rework after rule changes. Include the cost of encoding and verifying the domain. Pricing, savings and addressable market are open discovery questions.
 
-### 8. Decision gates and future scope
-
-| Stage | Evidence required to proceed |
-|---|---|
-| First end-to-end slice | Rebooking witness, existing-lookup reversal, denied and stale cases, checkpoint/resume, human release approval and reproducible certificate |
-| Blind validation | Report every verdict on independently authored controls, false sufficiency, false insufficiency and unknowns separately. Zero forbidden selections and zero falsely claimed optima on the exact reference set are proposed gates |
-| Pilot | Two owner-reviewed workflows with sanitized artifacts, verified access terms, independent replay and total effort compared with incumbent review |
-| Expansion | Extend to staged source connectors and change monitoring after repeat-use evidence. Evaluate multi-step actions, probabilistic worlds and repeated-query disclosure separately before expanding the guarantee |
-
-Product priorities and acceptance cases appear in **02 — Feature specification**. Technical boundaries, contracts, failure behavior and implementation sequence appear in **03 — System architecture**.
+Product capabilities and acceptance cases are in [the feature specification](feature-specification.md). Technical boundaries, contracts and failure behaviour are in [the system architecture](system-architecture.md).

@@ -78,16 +78,4 @@ Use [TrueForge](https://github.com/truefoundry/trueforge/blob/main/docs/key-feat
 
 Lifecycle: draft → awaiting domain review → frozen → investigating → verified → rehearsed → awaiting release approval → released. Denial returns the draft to investigation or closes it with a scoped no-repair disposition. An unchanged input retry resumes the accepted checkpoint. Any change to policy, authority, source or data hash supersedes affected findings, rehearsals and approvals. Release and receipt creation use one transaction with a unique idempotency key. When an external send has an uncertain outcome, reconcile the destination receipt before retrying.
 
-The runtime records tool outcome, attempt, duration and revision references. Raw hidden truth is kept out of model prompts and normal traces. An audit log alone is not proof of completeness; the certificate includes scope and an independent replay. Production access requires separate role integration, tenancy isolation, retention and repeated-query review. For the hackathon use local synthetic records, separate evaluator data, temporary role-specific sessions and no live partner writes.
-
-### 7. Build order and exit evidence
-
-| Increment | Build surface | Demonstrable exit |
-|---|---|---|
-| A. Reference boundary | Typed fixture and observation table, explicit checker, solver cross-check, golden cases | Deterministic replay detects disjoint pairs and the pairwise-compatible triple; handles empty domains, mixed outcomes and uncertainty |
-| B. Agent investigation | Registry tools, source-linked candidate proposals, owner clarification, candidate search | Live investigator produces a candidate from an authorized catalog; existing-lookup reveal withdraws the proposal |
-| C. Review and rehearsal | Sandbox predicate adapter, guard tests, review UI, checkpoints and release receipt | Wrong proxy fails, timeout resumes, denied/stale approval blocks release; retry produces one receipt |
-| D. Independent challenge | Teammate-authored policy, hidden labels, separate evaluator and baseline | Replay on a fresh snapshot and report every prediction including unknown; include failures in the two-minute decision report |
-| E. Pilot | Steward-reviewed connectors and staging observations | Compare end-to-end effort and accuracy with current QA before extending scope |
-
-The first implementation decision is the boundary of the decision contract: who supplies authoritative success rules, which queries are legally and operationally available within the deadline, and who can attest completeness. If the team cannot answer these on a fixture, the correct architecture output is a clarification request.
+The runtime records tool outcome, attempt, duration and revision references. Raw hidden truth is kept out of model prompts and normal traces. An audit log alone is not proof of completeness; the certificate includes scope and an independent replay. Production access requires separate role integration, tenancy isolation, retention and repeated-query review. For the demo, use local synthetic records, separate evaluator data, temporary role-specific sessions and no live partner writes.
