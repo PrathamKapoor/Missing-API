@@ -1,14 +1,14 @@
-import { NODES, EDGES } from "./architecture";
+import { NODES } from "./architecture";
 import { CASE, LIMITS, README, REPLAY, WORKBENCH, readme } from "./content";
 import { CopyCommand } from "./CopyCommand";
 import { WorkbenchBlock } from "./Hero";
 import { ArrowUpRightIcon, DocIcon, LockIcon, MarkIcon, TerminalIcon, WorkbenchIcon } from "./Icons";
 import { IsoFigure } from "./IsoFigure";
 import { Keyboard, valuesRows } from "./Keyboard";
+import { LivePreview } from "./LivePreview";
 import { ShaderField } from "./ShaderField";
 import { Ribbons } from "./Ribbons";
 
-const edge = (from: string, to: string) => EDGES.find((e) => e.from === from && e.to === to)!.sentence;
 
 /* 3 — principles keyboard */
 export function Values() {
@@ -35,9 +35,9 @@ export function Values() {
 
 /* 5 — investigator modes */
 export function Modes() {
-  const steps = ["Read the inventory", "Call nv_seat_map", "Call nv_pnr_status", "Ask the partner data steward", "Request a check", "Compare repairs"];
   return (
-    <section id="modes" className="ma-ai">
+    <section id="modes" className="ma-ai ma-has-wash">
+      <ShaderField kind="grainient" tone="wash" className="ma-wash ma-wash--modes" />
       <div className="ma-ai__head">
         <span className="ma-eyebrow">Investigator</span>
         <h2>Recorded by default, live on request</h2>
@@ -45,41 +45,11 @@ export function Modes() {
       </div>
       <div className="ma-ai__grid">
         <article className="ma-ai-card ma-ai-card--wide">
-          <div className="ma-ai-card__media">
-            <div className="ma-chat" aria-hidden="true">
-              <div className="ma-chat__side">
-                <div className="ma-chat__tools">▯ ▷ ↺</div>
-                <div className="ma-chat__search">Search steps</div>
-                <div className="ma-chat__item ma-chat__item--folder">Last-seat case</div>
-                <div className="ma-chat__item ma-chat__item--folder">Recorded</div>
-                <div className="ma-chat__item ma-chat__item--folder">Live</div>
-                {steps.map((c, i) => (
-                  <div key={c} className="ma-chat__item" data-active={i === 3}>
-                    {c}
-                  </div>
-                ))}
-              </div>
-              <div className="ma-chat__main">
-                <div className="ma-chat__bar">
-                  <b>Investigate this decision</b>
-                  <span>gemini-3.5-flash-lite · recorded</span>
-                </div>
-                <div className="ma-chat__bubble">
-                  Two disrupted passengers need the last seat on <span className="ma-chat__tag">NV 417</span>. Who should
-                  get it? Check with <span className="ma-chat__tag">nv_pnr_status</span> and{" "}
-                  <span className="ma-chat__tag">nv_booking_order</span>.
-                </div>
-                <div className="ma-chat__steps">
-                  <div>◌ Calling nv_loyalty_tier</div>
-                  <div>◌ Asking the partner data steward (AS-4)</div>
-                  <div>☑ Check requested from the verifier</div>
-                </div>
-                <div className="ma-chat__answer">{edge("investigator", "verifier")}</div>
-              </div>
-            </div>
+          <div className="ma-ai-card__media ma-ai-card__media--live">
+            <LivePreview />
           </div>
           <h3>Investigator</h3>
-          <p>The model chooses tools; tool calls, the checker and the rehearsal run for real in every mode.</p>
+          <p>This is the running workbench, not a picture of it. Start the investigation: every step says whether it was recorded or live, and the tool calls, the checker and the rehearsal run for real in every mode.</p>
         </article>
         <article className="ma-ai-card">
           <div className="ma-ai-card__media ma-quick-ai" aria-hidden="true">

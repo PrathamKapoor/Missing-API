@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { VERDICTS } from "./content";
+import { ShaderField } from "./ShaderField";
 import { MarkIcon, TerminalIcon } from "./Icons";
 
 /**
@@ -31,7 +32,8 @@ export function Verdicts() {
   }, [pos]);
 
   return (
-    <section id="verdicts" className="ma-section">
+    <section id="verdicts" className="ma-section ma-has-wash">
+      <ShaderField kind="grainient" tone="wash" className="ma-wash ma-wash--verdicts" />
       <div className="ma-heading ma-heading--center">
         <h2>Every result has a name.</h2>
         <p>What the checker, the search and replay report.</p>

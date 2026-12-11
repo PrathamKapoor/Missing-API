@@ -22,7 +22,15 @@ function canAnimate(): boolean {
  * themselves offscreen), never takes pointer events, and falls back to a static textured gradient for reduced
  * motion or missing graphics acceleration. The fallback is also what paints before the shader's first frame.
  */
-export function ShaderField({ kind, className, angle = 0 }: { kind: "grainient" | "threads"; className: string; angle?: number }) {
+type Props = {
+  kind: "grainient" | "threads";
+  className: string;
+  angle?: number;
+  /** grainient only: "edge" is the crimson field at one side of the case; "wash" a faint red glow for empty areas */
+  tone?: "edge" | "wash";
+};
+
+export function ShaderField({ kind, className, angle = 0, tone = "edge" }: Props) {
   const ref = useRef<HTMLDivElement>(null);
   const [live, setLive] = useState(false);
 
@@ -44,7 +52,26 @@ export function ShaderField({ kind, className, angle = 0 }: { kind: "grainient" 
       <div className="ma-shader__static" />
       {live && (
         <Suspense fallback={null}>
-          {kind === "grainient" ? (
+          {kind === "grainient" && tone === "wash" ? (
+            <Grainient
+              className="ma-shader__gl"
+              colors={["#000000", "#070001", "#1e0306", "#55080f", "#9c121c"]}
+              type="radial"
+              bands={1}
+              speed={0.25}
+              flow={1.1}
+              scale={1.4}
+              softness={1}
+              silk={0.2}
+              grainAmount={0.12}
+              grainSize={1.4}
+              contrast={1}
+              saturation={1}
+              interactive={false}
+              clickSwirl={false}
+              intro={false}
+            />
+          ) : kind === "grainient" ? (
             <Grainient
               className="ma-shader__gl"
               colors={["#000000", "#1c0306", "#5a0a12", "#b0141f", "#e0262f"]}

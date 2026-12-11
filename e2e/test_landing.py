@@ -53,6 +53,29 @@ def test_hero_is_full_bleed_with_the_cta_on_first_paint(browser: Browser) -> Non
             context.close()
 
 
+def test_modules_scroll_and_the_live_preview_is_the_real_workbench(browser: Browser) -> None:
+    context = browser.new_context(viewport={"width": 1440, "height": 900})
+    page = context.new_page()
+    try:
+        page.goto(f"{BASE_URL}/", wait_until="networkidle")
+        section = page.locator("#components")
+        section.scroll_into_view_if_needed()
+        scroller = section.get_by_role("region", name=re.compile("components, scroll sideways"))
+        assert scroller.evaluate("e => e.scrollWidth > e.clientWidth"), "The module cards should overflow into a scroller"
+        before = scroller.evaluate("e => e.scrollLeft")
+        section.get_by_role("button", name="Next components").click()
+        page.wait_for_function("(b) => document.querySelector('.ma-ext__viewport').scrollLeft > b", arg=before)
+        # the closing card is the labelled canvas flow, not a static picture
+        expect(section.locator(".ma-flow canvas")).to_have_attribute("role", "img")
+        expect(section.locator(".ma-flow canvas")).to_have_attribute("aria-label", re.compile("nine components"))
+
+        page.locator("#modes").scroll_into_view_if_needed()
+        frame = page.frame_locator(".ma-live iframe")
+        expect(frame.get_by_role("heading", level=1)).to_have_text("Who gets the last seat on NV 417?", timeout=10000)
+    finally:
+        context.close()
+
+
 def test_case_link_moves_scroll_and_focus(browser: Browser) -> None:
     context = browser.new_context(viewport={"width": 1440, "height": 900})
     page = context.new_page()
