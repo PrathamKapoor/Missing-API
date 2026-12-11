@@ -1,3 +1,4 @@
+// The service's components and the dependencies between them, with the file each one lives in.
 // The components the hero reveals. Each one names the module that implements it; each dependency is a real call
 // path in the service, described in one sentence.
 
