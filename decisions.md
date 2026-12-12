@@ -539,3 +539,24 @@ Accept reviewed synthetic cases in a strict text CSV alongside an explicit JSON 
 
 ## D-059 — Separate decision-table accuracy from investigation performance
 Reviewers can inspect synthetic valid-action sets. Runtime investigators cannot. Compare a direct reviewer with the verifier on fixed tables separately from scripted versus live tool selection on an outage. Count malformed answers and provider failures. Never infer agent superiority from checker results.
+
+## D-060 — Homepage visual pass stays local on its own branch
+The art-direction pass changes only the homepage, on branch `ui/homepage-07` from the release candidate `5ee8474`. /judge and /workbench stay frozen. Nothing is pushed or deployed until the owner validates it visually.
+
+## D-061 — Manrope is the homepage's single voice
+Manrope Variable (OFL, self-hosted through Fontsource) sets every heading, paragraph and control on the homepage under `.ma-root.ma-landing`. Geist Mono is kept for literal code and identifiers only. One type scale (hero, title, subhead, lead, body, control, caption, code) replaces per-section sizes. Implementation: 93ea68f.
+
+## D-062 — One centred hero silhouette and one primary action
+The hero artwork is seven granular strokes of one thickness, mirrored through a shared optical centre and scaled uniformly from its visible bounds; phones get a steeper portrait variant. A fan and a cut ribbon were rendered and measured as alternatives. All three kept the red centre within 0.4% of the width of the title centre; the strokes were kept for their even rhythm. The primary action is "Try the walkthrough"; the workbench becomes a quiet link. Test change: the hero tests expect the new actions and reach the example from the navigation; a new test keeps the red centre within 3% of the width of the title centre. Implementation: cb308e9.
+
+## D-063 — Core destinations in the nav, the rest under More
+Example, Use cases, How it works and FAQ stay in the bar; Airline case, Replay and GitHub move into a keyboard-operable More disclosure. The phone menu keeps every destination. The bar condenses into a centred pill on scroll (c57c748). Test added: the More menu opens, moves focus in order, closes on Escape and follows a link. Implementation: bdd690c.
+
+## D-064 — Results strip: every card legible, selection by light not dimming
+The "Every result has a name" strip faded 30% of its width at each side, and secondary text in its cards sat at 2.1:1 contrast. The owner's screenshot showed neighbours practically invisible and the subtitle off centre. Fixes:
+- A global 72ch paragraph measure left centred subtitles pinned left by up to 247px. Centred headings now centre the paragraph box (df38dc2).
+- Cards sit on their own dark plates with text at 4.5:1 or better. The selected card gets a warm border, a glow and a heavier name. Section spacing drops by about 290px at desktop widths. Under reduced motion the strip has no transitions (e8a29a7).
+- Keyboard focus scrolled the clipped strip on top of its transform and moved the selected card 962px off centre. The strip now uses `overflow: clip` plus a scroll guard (e8a29a7).
+- After an independent review, the edge fade scales with width (9%, 48–160px), so it covers only the clipped tails of the outermost cards (fd064c6).
+- A homepage-wide audit for masks, dimming, blur, contrast and alignment also found two other off-centre subtitles (fixed by the same rule) and the command window's placeholder and hint text below 4.5:1 (8acc349).
+Test added (equal or stronger): subtitle centring, fade width no more than max(64px, 12%), contrast on every card centred outside the fade, and keyboard selection centring at 1440, 2560 and 390px.

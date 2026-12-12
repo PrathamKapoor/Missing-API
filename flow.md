@@ -208,3 +208,17 @@ All phases ran on 2026-12-11 and 2026-12-12. The decision numbers refer to `deci
 - Live investigator → role-filtered context → complete tool exchanges → byte budget → model → evidence timeline. The original history stays in the audit.
 - Reviewed JSON policy + CSV situations → offline importer → validated synthetic model → existing verifier. This path never changes the published fixture inventory.
 - Nine reviewer controls → optional direct model comparison. Separately, two fresh refund audits → outage → pause → recovery. See [evidence and reproduction](docs/design/remediation-evidence.md).
+
+## Homepage visual pass (branch ui/homepage-07, local)
+
+| Area | Change | Files | Commit | Decision |
+|---|---|---|---|---|
+| Nav | Bar condenses into a centred pill on scroll | useCompactNav.ts, nav-morph.css, SiteNav.tsx | c57c748 | D-063 |
+| Type | Manrope single voice and one scale | type.css, package.json | 93ea68f | D-061 |
+| Hero | Centred stroke silhouette, one primary action | HeroCanvas.tsx, Hero.tsx, hero.css | cb308e9 | D-062 |
+| Nav | Core links plus a More disclosure | SiteNav.tsx, nav-morph.css, story.css | bdd690c | D-063 |
+| Alignment | Centred subtitles centre their box | type.css | df38dc2 | D-064 |
+| Results strip | Legible cards, lit selection, clip not scroll, tighter spacing | landing.css, Verdicts.tsx | e8a29a7, fd064c6 | D-064 |
+| Contrast | Command window placeholder and hint | landing.css | 8acc349 | D-064 |
+
+Scroll on the homepage: compact nav → hero → example → use cases → how it works → … → results strip. Selecting a result (click, Enter or Space) centres it with a 0.55s glide, or instantly under reduced motion, and swaps the detail panel.

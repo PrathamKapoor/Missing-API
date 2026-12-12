@@ -1,5 +1,9 @@
 # Project Handoff
 
+## Homepage visual pass (local, awaiting owner validation)
+
+Branch `ui/homepage-07` (worktree `MissingAPI-work/worktrees/homepage`), on top of candidate `5ee8474`. Done: compact nav, Manrope type, hero recomposition, More menu, and the results strip and alignment fixes (D-060 to D-064). 36 browser checks passed; lint is at the 24-warning baseline. Before/after captures and audits are outside the repo, in `MissingAPI-work/qa/raw/07/`. Gemini review: `MissingAPI-work/evidence/rc/gemini-verdicts-review.md`. Not started: the refund fork diagram (an uncommitted draft is in `web/src/landing/Refund.tsx`, not yet wired in), the applications selector, the rest-of-scroll consistency pass, and the final full-viewport captures and recording. Nothing has been pushed.
+
 ## Current release candidate
 
 Latest local follow-up through 7e339ab supersedes historical deployment and test notes below. Use the [evidence and commands](docs/design/remediation-evidence.md#follow-up-verification). New work covers offline hosted enforcement, context limits and telemetry, read-only deployment checks, CSV import, the release case and two separate evaluation protocols. 92 unit/service and 33 browser/API checks passed in their respective runs. No frontend changes. Still open: hosted rollout and route checks, fresh live trials, human video and timed reviews. Preserve the UI until owner validation and keep publishing separate.
