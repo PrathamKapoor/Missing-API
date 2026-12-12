@@ -59,14 +59,27 @@ class PrivateBlob:
         response.raise_for_status()
         return response.content, response.headers["etag"]
 
-    async def save(self, client, sid, data, etag):
+    async def save(self, client, sid, data, etag, original):
         headers = {**self.headers, "x-api-version": "13", "x-vercel-blob-access": "private",
                    "x-add-random-suffix": "0", "x-allow-overwrite": "0", "x-ttl-days": "1",
                    "x-content-type": "application/octet-stream"}
         if etag:
             headers.update({"x-if-match": etag, "x-allow-overwrite": "1"})
-        response = await client.put("https://vercel.com/api/blob/", params={"pathname": self.path(sid)},
+        async def put():
+            return await client.put("https://vercel.com/api/blob/", params={"pathname": self.path(sid)},
                                     headers=headers, content=data)
+
+        response = await put()
+        if etag and response.status_code == 412:
+            # CDN ETags can differ from the write API's canonical version. Read metadata
+            # FIRST, then recheck the exact snapshot. The second PUT is still conditional.
+            meta = await client.get("https://vercel.com/api/blob", params={"url": self.path(sid)},
+                                    headers={**self.headers, "x-api-version": "13"})
+            meta.raise_for_status()
+            version = meta.json()["etag"]
+            if version and version != etag and (await self.load(client, sid))[0] == original:
+                headers["x-if-match"] = version
+                response = await put()
         if response.status_code in (409, 412) or b"precondition_failed" in response.content.lower():
             raise HTTPException(409, "This workspace changed. Refresh before continuing.")
         response.raise_for_status()
@@ -92,5 +105,5 @@ async def dispatch(token, cookie, factory, scope, receive):
             if events[0]["status"] < 500 and (data is None or scope["method"] not in {"GET", "HEAD"}):
                 updated = await run_in_threadpool(snapshot, home)
                 if updated != data:
-                    await storage.save(client, sid, updated, etag)
+                    await storage.save(client, sid, updated, etag, data)
             return sid, events

@@ -14,12 +14,14 @@ def store(monkeypatch):
     async def send(self, req, **kwargs):
         assert req.headers["authorization"] == "Bearer vercel_blob_rw_Demo_example"
         if req.method == "GET":
+            if req.url.host == "vercel.com":
+                return httpx.Response(200, json={"etag": objects[req.url.params["url"]][1]}, request=req)
             assert req.url.host == "demo.private.blob.vercel-storage.com"
             assert req.url.params["cache"] == "0"
             value = objects.get(req.url.path[1:])
             if value is None:
                 return httpx.Response(404, request=req)
-            return httpx.Response(200, content=value[0], headers={"etag": value[1]}, request=req)
+            return httpx.Response(200, content=value[0], headers={"etag": f'W/"{value[1]}"'}, request=req)
         key = req.url.params["pathname"]
         assert req.headers["x-vercel-blob-access"] == "private"
         if req.headers.get("x-if-match") != objects.get(key, (None, None))[1]:
@@ -76,7 +78,7 @@ def test_stale_write_rejected_before_success(store, monkeypatch):
     real = index.session_app
 
     def concurrent_change(home):
-        store[key] = (store[key][0], "newer")
+        store[key] = (b"concurrent version", "newer")
         return real(home)
 
     monkeypatch.setattr(index, "session_app", concurrent_change)
