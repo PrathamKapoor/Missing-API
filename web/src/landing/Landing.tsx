@@ -4,13 +4,15 @@ import { FeatureShowcase } from './FeatureShowcase';
 import { Hero } from './Hero';
 import { Architecture, Cta, LastSeatCase, Modes, Replay, SiteFooter, Values, Withdrawal } from './Sections';
 import { SiteNav } from './SiteNav';
-import { Faq, HowItWorks, RefundExample, UseCases } from './Story';
+import { RefundExample } from './Refund';
+import { Faq, HowItWorks, UseCases } from './Story';
 import { Verdicts } from './Verdicts';
 import './landing.css';
 import './story.css';
 import './nav-morph.css';
 import './type.css';
 import './hero.css';
+import './refund.css';
 
 export default function Landing() {
   // In-page links should move keyboard focus along with the scroll position.

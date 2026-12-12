@@ -318,24 +318,66 @@ def test_no_console_errors_and_back_navigation(browser: Browser) -> None:
         context.close()
 
 
-def test_refund_example_is_labelled_and_reveals_the_settlement_record(browser: Browser) -> None:
+def test_refund_fork_checks_settlement_with_the_verifier(browser: Browser) -> None:
     context = browser.new_context(viewport={"width": 1440, "height": 900})
     page = context.new_page()
     try:
         page.goto(f"{BASE_URL}/", wait_until="networkidle")
         example = page.locator("#example")
         expect(example.get_by_role("heading", name="Would you retry the refund?")).to_be_visible()
-        expect(example).to_contain_text("illustrative story, not a computed case")
-        expect(example.locator(".ma-story__resolve").first).to_be_hidden()
-        check = example.get_by_role("button", name="Check the existing settlement record")
+        expect(example).to_contain_text("Synthetic example")
+        expect(example).to_contain_text("The payment processor timed out. The customer is still waiting.")
+        expect(example.get_by_role("heading", name="Already paid")).to_be_visible()
+        expect(example).to_contain_text("Retrying could pay twice.")
+        expect(example.get_by_role("heading", name="Never received")).to_be_visible()
+        expect(example).to_contain_text("Doing nothing could leave the customer unpaid.")
+        # nothing is claimed as computed before the verifier answers
+        expect(example.locator(".ma-refund__resolve").first).to_be_hidden()
+        expect(example).not_to_contain_text("Computed by the verifier")
+        check = example.get_by_role("button", name="Check settlement")
         check.focus()
         page.keyboard.press("Enter")
-        expect(example.get_by_role("button", name="Hide the settlement record")).to_have_attribute("aria-pressed", "true")
-        expect(example.locator(".ma-story__resolve")).to_have_count(2)
-        expect(example.locator(".ma-story__resolve").nth(0)).to_contain_text("Settled")
-        expect(example.locator(".ma-story__resolve").nth(1)).to_contain_text("No settlement")
+        expect(example.get_by_role("button", name="Reset")).to_have_attribute("aria-pressed", "true")
+        expect(example.locator(".ma-refund__resolve").nth(0)).to_contain_text("Settled")
+        expect(example.locator(".ma-refund__resolve").nth(1)).to_contain_text("Not settled")
+        # the claims come from /api/judge/refund: hidden ledger is a gap, the authorised lookup is sufficient
+        computed = example.locator(".ma-refund__computed").first
+        expect(computed).to_contain_text("Computed by the verifier on this synthetic case")
+        expect(computed).to_contain_text("Information gap")
+        expect(computed).to_contain_text("Sufficient")
+        example.get_by_role("button", name="What if the ledger is down?").click()
+        expect(example.locator(".ma-refund__computed").nth(1)).to_contain_text("Unknown")
+        expect(example.locator(".ma-refund__computed").nth(1)).to_contain_text("Escalate to payments ops")
         expect(example.get_by_role("link", name=re.compile("Try the interactive walkthrough"))).to_have_attribute("href", "/judge")
-        expect(page.locator("#uses")).to_contain_text("illustrative use cases")
+    finally:
+        context.close()
+
+
+def test_refund_fork_reports_a_service_failure_and_retries(browser: Browser) -> None:
+    context = browser.new_context(viewport={"width": 390, "height": 844})
+    page = context.new_page()
+    try:
+        page.goto(f"{BASE_URL}/", wait_until="networkidle")
+        failing = {"on": True}
+
+        def handle(route):
+            if failing["on"]:
+                route.fulfill(status=503, body="unavailable")
+            else:
+                route.continue_()
+
+        page.route("**/api/judge/refund**", handle)
+        example = page.locator("#example")
+        example.get_by_role("button", name="Check settlement").click()
+        # a service failure is not presented as a computed result or as the modelled outage
+        expect(example).to_contain_text("didn't answer")
+        expect(example).not_to_contain_text("Computed by the verifier")
+        failing["on"] = False
+        example.get_by_role("button", name="Try again").click()
+        expect(example.locator(".ma-refund__computed").first).to_contain_text("Information gap")
+        # phones get the vertical fork
+        expect(example.locator(".ma-refund__lines--tall")).to_be_visible()
+        expect(example.locator(".ma-refund__lines--wide")).to_be_hidden()
     finally:
         context.close()
 

@@ -1,108 +1,12 @@
 import { useState } from "react";
 import { JUDGE } from "./content";
-import { ShaderField } from "./ShaderField";
+
 
 /*
  * The homepage's opening explanation. The refund, parcel and access stories are ILLUSTRATIVE: they are not fixtures,
  * the verifier never ran on them, and the page labels them that way. The airline case below them (and /judge) is
  * the one example the product actually computes.
  */
-
-const REFUND = [
-  {
-    id: "a",
-    name: "It went through",
-    happened: "The processor paid the refund, then the reply timed out on the way back.",
-    retry: { good: false, text: "Pays the customer twice" },
-    skip: { good: true, text: "Customer is paid once" },
-    record: "Settled",
-    action: "Don't retry. Tell the customer it's on its way.",
-  },
-  {
-    id: "b",
-    name: "It never arrived",
-    happened: "The request timed out before the processor received it.",
-    retry: { good: true, text: "Customer is paid once" },
-    skip: { good: false, text: "Customer is never paid" },
-    record: "No settlement",
-    action: "Retry the refund once.",
-  },
-] as const;
-
-function Outcome({ label, good, text }: { label: string; good: boolean; text: string }) {
-  return (
-    <div className="ma-story__outcome" data-good={good}>
-      <dt>{label}</dt>
-      <dd>
-        <span aria-hidden="true">{good ? "✓" : "✕"}</span>
-        <span className="ma-sr">{good ? "Right: " : "Wrong: "}</span>
-        {text}
-      </dd>
-    </div>
-  );
-}
-
-export function RefundExample() {
-  const [checked, setChecked] = useState(false);
-  return (
-    <section id="example" className="ma-story ma-has-wash" aria-labelledby="example-title" tabIndex={-1}>
-      <ShaderField kind="grainient" tone="wash" className="ma-wash ma-story__wash" />
-      <div className="ma-story__inner">
-        <span className="ma-kicker">Example · an illustrative story, not a computed case</span>
-        <ol className="ma-story__scene" aria-label="What happened">
-          <li>A customer is waiting for a refund.</li>
-          <li>Support sends the refund to the payment processor.</li>
-          <li>
-            The processor answers: <b>timeout</b>.
-          </li>
-        </ol>
-        <h2 id="example-title" className="ma-story__q">
-          Would you retry the refund?
-        </h2>
-        <p className="ma-story__lead">
-          Support sees the same thing either way: a request sent and a timeout. Behind it are two different situations.
-        </p>
-
-        <div className="ma-story__pair">
-          {REFUND.map((s, i) => (
-            <article key={s.id} className="ma-story__card" aria-labelledby={`refund-${s.id}`}>
-              <span className="ma-story__n">Situation {i + 1}</span>
-              <h3 id={`refund-${s.id}`}>{s.name}</h3>
-              <p>{s.happened}</p>
-              <dl className="ma-story__outcomes">
-                <Outcome label="If you retry" {...s.retry} />
-                <Outcome label="If you skip" {...s.skip} />
-              </dl>
-              <div className="ma-story__resolve" hidden={!checked}>
-                <span className="ma-story__rlabel">Settlement record</span>
-                <b>{s.record}</b>
-                <span className="ma-story__action">{s.action}</span>
-              </div>
-            </article>
-          ))}
-        </div>
-
-        <div className="ma-story__check">
-          <button type="button" className="ma-btn-light" aria-pressed={checked} onClick={() => setChecked((v) => !v)}>
-            {checked ? "Hide the settlement record" : "Check the existing settlement record"}
-          </button>
-          <p aria-live="polite">
-            {checked
-              ? "The record differs between the two situations, so one existing lookup settles the decision. No new integration is needed."
-              : "The company already keeps a settlement record. The support agent just isn't allowed to look at it yet."}
-          </p>
-        </div>
-
-        <p className="ma-story__foot">
-          This refund story is an illustration. The airline walkthrough runs the real verifier on a synthetic case.{" "}
-          <a href={JUDGE} className="ma-case__link">
-            Try the interactive walkthrough →
-          </a>
-        </p>
-      </div>
-    </section>
-  );
-}
 
 const USES = [
   {
