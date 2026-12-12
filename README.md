@@ -274,7 +274,7 @@ last run from a clean Linux checkout at `c51afa7`.
 
 ## Reproduce the reported results
 
-Tested on 13 December 2026 from a clean clone of commit `86fe674` (later commits change documentation only), on Windows 11 with Python 3.13.2 and Node 24.19,
+Tested on 13 December 2026 from a clean clone of commit `86fe674` (later commits change documentation and stop the Windows launcher on a failed install or build), on Windows 11 with Python 3.13.2 and Node 24.19,
 in recorded mode with no API key and a fresh `MISSINGAPI_HOME`. Commands run from the repository root; on macOS or
 Linux use `.venv/bin/python` in place of `.\.venv\Scripts\python`.
 
