@@ -1723,14 +1723,14 @@ html[data-view='landing'] body {
   grid-auto-rows: auto;
   width: 1068px;
   margin: 0 auto;
-  padding: 196px 0;
+  padding: 140px 0;
   background:
     linear-gradient(var(--ma-line), var(--ma-line)) 0 0 / 1px 100% no-repeat,
     linear-gradient(var(--ma-line), var(--ma-line)) 356px 0 / 1px 100% no-repeat,
     linear-gradient(var(--ma-line), var(--ma-line)) 712px 0 / 1px 100% no-repeat,
     linear-gradient(var(--ma-line), var(--ma-line)) 1067px 0 / 1px 100% no-repeat;
-  -webkit-mask-image: linear-gradient(transparent, #000 160px, #000 calc(100% - 160px), transparent);
-  mask-image: linear-gradient(transparent, #000 160px, #000 calc(100% - 160px), transparent);
+  -webkit-mask-image: linear-gradient(transparent, #000 120px, #000 calc(100% - 120px), transparent);
+  mask-image: linear-gradient(transparent, #000 120px, #000 calc(100% - 120px), transparent);
 }
 .ma-build__row {
   grid-column: 1 / -1;

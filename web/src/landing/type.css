@@ -177,3 +177,7 @@
   color: var(--ma-grey-1);
 }
 .ma-landing .ma-cell--text h4 { font-weight: 600; letter-spacing: -0.01em; }
+
+/* Left-aligned scene titles get a measure that suits the title size instead of a fixed pixel cap, so they wrap
+   in two balanced lines rather than three narrow ones. */
+.ma-landing :is(.ma-how, .ma-faq) h2 { max-width: 26ch; }
