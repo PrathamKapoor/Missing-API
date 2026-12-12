@@ -347,6 +347,7 @@ Its entries are kept here as D-039 to D-051.
 - Why: unknown (set up outside this repository).
 - Alternatives considered: unknown
 - Consequences: Hosted storage is temporary per instance (README). On 2026-12-12 one deployment served only static files until the project settings were corrected. Deploys can lag the push by several minutes.
+- Superseded in part by D-067: the repository now carries `vercel.json`, and the canonical address is https://missingapi.mpst.me.
 - Files: README.md (hosted-demo paragraph)
 
 ### D-037: Work logs, review notes, raw recordings and labels stay outside the repository
@@ -560,3 +561,18 @@ The "Every result has a name" strip faded 30% of its width at each side, and sec
 - After an independent review, the edge fade scales with width (9%, 48–160px), so it covers only the clipped tails of the outermost cards (fd064c6). A second review found the opening quote mark touching the text on phones and tablets; the quote is indented there (0a0391d).
 - A homepage-wide audit for masks, dimming, blur, contrast and alignment also found two other off-centre subtitles (fixed by the same rule) and the command window's placeholder and hint text below 4.5:1 (8acc349).
 Test added (equal or stronger): subtitle centring, fade width no more than max(64px, 12%), contrast on every card centred outside the fade, and keyboard selection centring at 1440, 2560 and 390px.
+
+## D-065 — The refund example is one fork checked by the verifier
+The homepage refund example draws a single timeout that forks into "Already paid" and "Never received". "Check settlement" calls `/api/judge/refund` for the hidden-ledger and authorised-lookup cases and prints the computed verdicts with the Z3 result; "What if the ledger is down?" fetches the modelled outage and shows Unknown with the fallback. A failed request shows an error with "Try again"; nothing is hard-coded. Phones get a vertical drawing. Tests: the fork checks settlement with the verifier, and reports a service failure then retries. Implementation: fbd14c9.
+
+## D-066 — Illustrative use cases ask what you would check first
+The applications section is a two-tab selector (Delivery, Access) with arrow, Home and End keys, and a reveal button for the check that settles each case. It is labelled "Illustrative use cases"; the verifier does not run on these stories. Section titles that are left-aligned get a 26ch measure, and the architecture grid's padding drops from 196px to 140px (a0999ca). Test: the selector switches by keyboard and reveals the check. Implementation: 74d7afe.
+
+## D-067 — Hosted dependencies in the repository and missingapi.mpst.me as the canonical address
+Production returned Vercel 404 for every `/api/*` route while the static site served. `requirements.txt` now lists the hosted function's dependencies, and a test keeps it in step with `pyproject.toml` (04d3dbf). Pages name https://missingapi.mpst.me as canonical, with Open Graph and Twitter tags and a 1200×630 preview captured from the hero (e14351e). Historical evidence that mentions the Vercel address is unchanged; DNS and the Vercel domain were not touched.
+
+## D-068 — The walkthrough describes the 120-second limit as the lookup's, not as a guarantee
+The walkthrough said each result "must be at most 120 seconds old", while its stale step shows a view only 90 seconds behind that is already wrong. It now says the lookup's answers may be up to 120 seconds old and that an answer inside that limit can still miss a recent change, matching the homepage FAQ. AS-5 (current status at decision time) is unchanged. The browser check asserts the new sentence. Found by the independent README review. Implementation: 3f245ba.
+
+## D-069 — README rebuilt for first-time judges
+The README leads with the question and the airline result, then the walkthrough with its exact button labels, the six investigation stages, safeguards, architecture, failure handling, local setup and reproduction. Counts come from one clean clone at 86fe674; earlier totals are labelled with their own commits. The shields badges with stale totals were removed. Screenshots were recaptured from the production build at 2× (1440px, plus one 390px view) and the four old images deleted. Headings "System architecture", "Run it locally" and "Reproduce the reported results" are kept because the deck links to their anchors.

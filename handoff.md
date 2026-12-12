@@ -2,7 +2,7 @@
 
 ## Homepage visual pass (local, awaiting owner validation)
 
-Branch `ui/homepage-07` (worktree `MissingAPI-work/worktrees/homepage`), on top of candidate `5ee8474`. Done: compact nav, Manrope type, hero recomposition, More menu, and the results strip and alignment fixes (D-060 to D-064). 36 browser checks passed; lint is at the 24-warning baseline. Before/after captures and audits are outside the repo, in `MissingAPI-work/qa/raw/07/`. Gemini review: `MissingAPI-work/evidence/rc/gemini-verdicts-review.md`. Not started: the refund fork diagram (an uncommitted draft is in `web/src/landing/Refund.tsx`, not yet wired in), the applications selector, the rest-of-scroll consistency pass, and the final full-viewport captures and recording. Nothing has been pushed.
+Branch `ui/homepage-07` (worktree `MissingAPI-work/worktrees/homepage`), on top of candidate `5ee8474`. Done: compact nav, Manrope type, hero recomposition, More menu, and the results strip and alignment fixes (D-060 to D-064). 36 browser checks passed; lint is at the 24-warning baseline. Before/after captures and audits are outside the repo, in `MissingAPI-work/qa/raw/07/`. Gemini review: `MissingAPI-work/evidence/rc/gemini-verdicts-review.md`. Since then: the refund fork (fbd14c9), the use-case selector (74d7afe), the section-title consistency pass (a0999ca), the hosted dependency list (04d3dbf), the canonical domain and social preview (e14351e), the freshness wording on the walkthrough (3f245ba) and new README screenshots (86fe674). Clean-clone gates at 86fe674: 116 unit and service tests, 39 browser checks, 24 lint warnings, 10/10 local route checks, 3/3 public fixtures, refund drill passed, replay match and tamper rejection. The README was rewritten for the release. Not done: a screen recording.
 
 ## Current release candidate
 
@@ -77,7 +77,7 @@ See `flow.md` for call trees. Summary:
 - Investigator: `missingapi/agent/loop.py`, provider chosen by `select_route` (live Gemini / replay of `recordings/<fixture>.json` / scripted). Replay is the default and needs no key. The model can call tools but never writes a verdict.
 - Verifier: `missingapi/verifier/core.py` (+ `smt.py` Z3 cross-check, `repair.py` cheapest-first repair search). Rehearsal against a synthetic partner in `missingapi/sandbox.py`.
 - Frontend: Vite 8 + React 19 + TS in `web/`; `/` landing, `/workbench` workbench (steps in hash), `/judge` walkthrough. Built `web/dist` is served by the FastAPI catch-all.
-- Hosted: https://missingapi.vercel.app deploys automatically from GitHub `main`; deploy configuration (Python function, rewrites) lives in the Vercel project settings, not in the repo. Hosted storage is temporary per instance.
+- Hosted: https://missingapi.mpst.me (canonical) deploys automatically from GitHub `main`. `vercel.json` builds `web/dist` and rewrites `/api/*` to `api/index.py`; `requirements.txt` lists the function's dependencies. Hosted storage is temporary per instance.
 - Invariants: verdicts use `agent_scope` unless labelled what-if; Unknown is never replaced by a guess; approvals bind to a `bundle_digest` and any revision voids them; release is idempotent per key.
 
 ## 5. Decisions Made
