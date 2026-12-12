@@ -535,3 +535,18 @@ def test_more_menu_reaches_the_remaining_sections_by_keyboard(browser: Browser) 
         expect(panel).to_be_hidden()
     finally:
         context.close()
+
+
+def test_pages_name_the_official_domain_and_a_social_preview(browser: Browser) -> None:
+    context = browser.new_context(viewport={"width": 1280, "height": 800})
+    page = context.new_page()
+    try:
+        for path, canonical in (("/", "https://missingapi.mpst.me/"), ("/judge", "https://missingapi.mpst.me/judge"),
+                                ("/workbench", "https://missingapi.mpst.me/workbench")):
+            page.goto(f"{BASE_URL}{path}", wait_until="networkidle")
+            expect(page.locator('link[rel="canonical"]')).to_have_attribute("href", canonical)
+            expect(page.locator('meta[property="og:image"]')).to_have_attribute("content", "https://missingapi.mpst.me/og-image.png")
+        image = page.request.get(f"{BASE_URL}/og-image.png")
+        assert image.ok and image.headers["content-type"].startswith("image/png")
+    finally:
+        context.close()

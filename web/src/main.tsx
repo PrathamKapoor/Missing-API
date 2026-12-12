@@ -10,6 +10,8 @@ const Page = lazy(() => (view === 'judge' ? import('./judge/Judge.tsx') : import
 document.documentElement.dataset.view = view
 if (view === 'workbench') document.title = 'Workbench · The Missing API'
 if (view === 'judge') document.title = 'Judge walkthrough · The Missing API'
+// The static canonical names the homepage; the app views point at their own path on the official domain.
+if (view !== 'landing') document.querySelector('link[rel="canonical"]')?.setAttribute('href', `https://missingapi.mpst.me/${view}`)
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
