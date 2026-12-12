@@ -1,7 +1,8 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Logo } from "../brand/Logo";
 import { WorkbenchIcon } from "./Icons";
 import { JUDGE, REPO, WORKBENCH } from "./content";
+import { useCompactNav } from "./useCompactNav";
 
 // In-page destinations, in page order. The rest of the page is reachable from the footer.
 export const navLinks = [
@@ -15,9 +16,11 @@ export const navLinks = [
 
 export function SiteNav() {
   const [open, setOpen] = useState(false);
+  const bar = useRef<HTMLElement>(null);
+  const compact = useCompactNav(bar);
   return (
     <header className="ma-nav">
-      <nav className="ma-nav__bar" aria-label="Main">
+      <nav ref={bar} className="ma-nav__bar" aria-label="Main" data-compact={compact}>
         <Logo />
         <div className="ma-nav__links">
           {navLinks.map((l) => (

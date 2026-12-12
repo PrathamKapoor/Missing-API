@@ -1,0 +1,94 @@
+/* Menu bar morph: at the top of the page the bar spans the container; once the page scrolls it
+   condenses into a centred, denser glass pill. Width is animated from JS (useCompactNav); the
+   properties below transition on the same spring curve (stiffness 200, damping 30). */
+.ma-nav__bar {
+  --ma-nav-spring: linear(0, 0.0323, 0.1037, 0.1932, 0.288, 0.3805, 0.4689, 0.5465, 0.6152, 0.675, 0.7266,
+    0.7707, 0.809, 0.8405, 0.867, 0.8892, 0.9079, 0.9234, 0.9367, 0.9474, 0.9564, 0.9638, 0.97, 0.9753,
+    0.9795, 0.983, 0.9859, 0.9883, 0.9903, 0.992, 0.9934, 0.9945, 0.9955, 0.9962, 0.9969, 0.9974, 0.9979,
+    0.9982, 0.9985, 0.9988, 1);
+  width: 100%;
+  overflow: hidden;
+  transition:
+    height 760ms var(--ma-nav-spring),
+    padding 760ms var(--ma-nav-spring),
+    background-color 300ms ease,
+    border-color 300ms ease,
+    box-shadow 300ms ease,
+    backdrop-filter 300ms ease;
+}
+.ma-nav__bar .ma-nav__links,
+.ma-nav__bar .ma-nav__right {
+  transition: margin-left 760ms var(--ma-nav-spring), gap 760ms var(--ma-nav-spring), padding-left 760ms var(--ma-nav-spring);
+}
+.ma-nav__bar .ma-nav__logo {
+  transform-origin: left center;
+  transition: transform 300ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.ma-nav__bar[data-compact="true"] {
+  width: fit-content;
+  min-width: min(600px, 100%);
+  height: 56px;
+  padding: 8px 10px 8px 20px;
+  border-color: rgba(255, 255, 255, 0.12);
+  background-color: rgba(12, 13, 15, 0.72);
+  box-shadow: var(--ma-highlight), 0 24px 48px -12px rgba(0, 0, 0, 0.6);
+  backdrop-filter: blur(16px) saturate(140%);
+  -webkit-backdrop-filter: blur(16px) saturate(140%);
+}
+.ma-nav__bar[data-compact="true"] .ma-nav__links {
+  margin-left: 20px;
+  gap: 0 6px;
+}
+.ma-nav__bar[data-compact="true"] .ma-nav__right {
+  gap: 12px;
+  padding-left: 4px;
+}
+.ma-nav__bar[data-compact="true"] .ma-nav__logo {
+  transform: scale(0.9);
+}
+
+/* The workbench button lifts on hover and presses in on click. */
+.ma-nav__right .ma-btn-light {
+  transition: background-color 0.2s, box-shadow 0.2s, transform 300ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+.ma-nav__right .ma-btn-light:hover {
+  transform: scale(1.05);
+}
+.ma-nav__right .ma-btn-light:active {
+  transform: scale(0.95);
+}
+
+/* Measuring both states for the width animation must not start transitions. */
+.ma-nav__bar.is-measuring,
+.ma-nav__bar.is-measuring * {
+  transition: none !important;
+}
+
+@media (max-width: 1240px) and (min-width: 961px) {
+  .ma-nav__bar[data-compact="true"] .ma-nav__links { margin-left: 16px; }
+}
+
+/* Phones: logo plus menu button condense into a narrower pill; the open sheet follows its width. */
+@media (max-width: 960px) {
+  .ma-nav__bar[data-compact="true"] {
+    min-width: min(320px, 100%);
+    height: 52px;
+    padding: 0 8px 0 16px;
+  }
+  .ma-nav__bar[data-compact="true"] + .ma-nav__sheet[data-open="true"] {
+    max-width: min(320px, 100%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ma-nav__bar,
+  .ma-nav__bar *,
+  .ma-nav__right .ma-btn-light {
+    transition: none !important;
+  }
+  .ma-nav__right .ma-btn-light:hover,
+  .ma-nav__right .ma-btn-light:active {
+    transform: none;
+  }
+}
