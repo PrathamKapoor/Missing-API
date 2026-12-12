@@ -501,7 +501,7 @@ Its entries are kept here as D-039 to D-051.
 - Files: web/src/landing/SiteNav.tsx, web/src/landing/Sections.tsx, web/src/landing/story.css, e2e/test_landing.py
 
 ### D-052: decisions.md, flow.md and handoff.md are kept in the repository root, covering the whole project
-- Date / phase / commit: 2026-12-12, documentation, d665a17 (first version), uncommitted (full-history rebuild)
+- Date / phase / commit: 2026-12-12, documentation, d665a17 (first version), 87dae4a (full-history rebuild)
 - Context: The documentation rules require these files, and the owner asked that they cover everything done and why.
 - Decision: Create the three files, then rebuild them from the full history.
 - Why: Owner instruction.

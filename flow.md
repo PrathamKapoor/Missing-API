@@ -194,4 +194,4 @@ All phases ran on 2026-12-11 and 2026-12-12. The decision numbers refer to `deci
 | Homepage | Hero copy; refund example, use cases, how it works, FAQ | web/src/landing/Story.tsx, story.css, Landing.tsx, Hero.tsx | 1c06255 | D-048 to D-050 |
 | Navigation | Six nav links plus Walkthrough; footer and menu links | web/src/landing/SiteNav.tsx, Sections.tsx, story.css | bae617c | D-051 |
 | Tests | Homepage example, FAQ deep link, accordion, links | e2e/test_landing.py | 70ebba8 | D-048 to D-051 |
-| Docs | decisions.md, flow.md and handoff.md, rebuilt to cover the whole project | decisions.md, flow.md, handoff.md | d665a17, 830dfa8, uncommitted | D-052 |
+| Docs | decisions.md, flow.md and handoff.md, rebuilt to cover the whole project | decisions.md, flow.md, handoff.md | d665a17, 830dfa8, 87dae4a | D-052 |
