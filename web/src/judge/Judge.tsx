@@ -281,7 +281,7 @@ export default function Judge() {
                 <span className="fine"> Reviewed assumption, recorded in the case file, not computed.</span>
                 <p>
                   Assumption {current.c.freshness_assumption.id} ({current.c.freshness_assumption.status}): “{current.c.freshness_assumption.text}”
-                  {fresh != null && <> Each result must be at most {fresh} seconds old when the agent decides.</>}
+                  {fresh != null && <> The lookup's answers may be up to {fresh} seconds old, and an answer inside that limit can still miss a recent change.</>}
                 </p>
               </div>
             </div>

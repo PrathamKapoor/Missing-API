@@ -53,7 +53,7 @@ def test_judge_walkthrough_journey(browser: Browser, width: int, height: int) ->
         expect(current.locator(".jw-table .status[data-s='ok']")).to_have_count(4)
         expect(current.get_by_role("heading", name="The change request is withdrawn")).to_be_visible()
         expect(current.get_by_text("Assumption AS-5 (approved)")).to_be_visible()
-        expect(current.get_by_text("at most 120 seconds old")).to_be_visible()
+        expect(current.get_by_text("may be up to 120 seconds old")).to_be_visible()
 
         page.get_by_role("button", name="Test a stale lookup").click()
         stale = page.locator("section", has=page.get_by_role("heading", name="When the lookup is stale"))
