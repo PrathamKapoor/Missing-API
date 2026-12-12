@@ -11,7 +11,8 @@ from .verifier import verify
 def compile_case(policy, rows):
     if policy.get("synthetic") is not True or "worlds" in policy:
         raise ValueError("Provide a synthetic policy without embedded worlds.")
-    columns = [spec["id"] for key in ("observations", "candidates") for spec in policy[key]]
+    specs = [*policy["observations"], *policy["candidates"]]
+    columns = [spec["id"] for spec in specs]
     expected = ["id", "label", "valid_actions", *columns]
     if len(set(expected)) != len(expected) or rows.fieldnames != expected:
         raise ValueError("Expected unique CSV columns in this order: " + ",".join(expected))
@@ -19,7 +20,7 @@ def compile_case(policy, rows):
     for row in rows:
         if None in row or any(not (v or "").strip() or v.strip() != v for v in row.values()):
             raise ValueError(f"Check missing, extra or padded cells at line {rows.line_num}.")
-        for spec in policy["observations"]:
+        for spec in specs:
             values = spec.get("status_vocabulary")
             if values is not None and row[spec["id"]] not in values:
                 raise ValueError(f"Unknown {spec['id']} value at line {rows.line_num}.")

@@ -6,7 +6,7 @@ import os
 from pathlib import Path
 from time import monotonic
 
-from .agent.providers import DEFAULT_MODEL, GeminiProvider, ProviderError
+from .agent.providers import DEFAULT_MODEL, GeminiProvider
 from .contract import agent_scope, digest
 from .fixtures import load
 from .import_case import compile_case
@@ -65,7 +65,7 @@ def evaluate(provider=None):
             start = monotonic()
             try:
                 row["direct"] = direct(provider, data)
-            except (ProviderError, KeyError, IndexError, TypeError, AttributeError) as exc:
+            except Exception as exc:
                 row["direct"] = "ERROR"
                 row["error_type"] = type(exc).__name__
             row["direct_ms"] = round((monotonic() - start) * 1000, 2)
