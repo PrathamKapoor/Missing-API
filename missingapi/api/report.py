@@ -22,6 +22,8 @@ def decision_for(audit):
         return "Keep the current interface. The reviewed catalog has no permitted repair."
     if state == "released":
         return f'Released the reviewed change request {data["release"]["change_request_id"]}.'
+    if (data["finding"] or {}).get("verdict") == "UNKNOWN" and audit.fault_unavailable:
+        return "Hold the decision until the missing evidence is restored. " + audit.model.contract.fallback
     proposal = data["proposal"]
     if proposal["status"] == "denied":
         return "The reviewer declined the proposal. Revisit the evidence before staging a new change."
