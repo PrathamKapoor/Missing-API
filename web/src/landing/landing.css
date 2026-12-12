@@ -2688,7 +2688,10 @@ html[data-view='landing'] body {
     padding-right: 32px;
   }
   .ma-testimonial__quote {
-    padding-left: 40px;
+    padding-left: 44px;
+  }
+  .ma-testimonial__quote::before {
+    left: 4px;
   }
 }
 @media (max-width: 767px) {
@@ -2699,6 +2702,13 @@ html[data-view='landing'] body {
   .ma-person__role {
     margin-top: 2px;
     line-height: 22px;
+  }
+  .ma-testimonial__quote {
+    padding-left: 32px;
+  }
+  .ma-testimonial__quote::before {
+    left: 0;
+    top: -10px;
   }
 }
 @media (max-width: 380px) {
