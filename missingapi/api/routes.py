@@ -8,7 +8,7 @@ from threading import Thread
 from typing import Annotated, Literal
 from uuid import uuid4
 
-from fastapi import Depends, FastAPI, Header, HTTPException, Query
+from fastapi import APIRouter, Depends, FastAPI, Header, HTTPException, Query
 from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
@@ -105,6 +105,29 @@ def authenticate(x_principal: Annotated[str | None, Header()] = None,
 Principal = Annotated[Session, Depends(authenticate)]
 
 
+def public_routes(route, *, offline_only):
+    router = APIRouter()
+
+    @router.get("/api/health")
+    def health(mode: OperationMode | None = Query(default=None)):
+        if offline_only and mode == "live":
+            raise HTTPException(403, "Live models are disabled on the public demo.")
+        return {"ok": True, "schema_version": SCHEMA_VERSION,
+                "routes": {"investigator": asdict(route(requested=mode)), "trueforge": trueforge.health()}}
+
+    @router.get("/api/judge/check")
+    def judge_check(lookup: judge.LookupState = Query(default="none")):
+        """The synthetic last-seat case checked by the real verifier on every request."""
+        return judge.check(lookup)
+
+    @router.get("/api/judge/refund")
+    def refund_check(evidence: refund.RefundEvidence = Query(default="hidden")):
+        """Run the public refund case against the verifier without creating an audit."""
+        return refund.check(evidence)
+
+    return router
+
+
 def valid_audits(documents, store, actor):
     """Stored audits that still pass validation; one that does not is refused on its own page, not in the list."""
     for data in documents:
@@ -134,8 +157,12 @@ def create_app(home=None, *, live_enabled=False, record_live=False, recordings=R
     app.state.store = store
 
     def route(fixture_id=DEMO, requested=None, on_attempt=None, *, allow_live=True):
+        if offline_only and requested == "live":
+            requested = None
         return select_route(fixture_id, requested, live_enabled=live_enabled and allow_live,
                             recordings=recordings, probe=probe, on_attempt=on_attempt)
+
+    app.include_router(public_routes(route, offline_only=offline_only))
 
     @contextmanager
     def audit_for(audit_id, principal, *, write=False):
@@ -167,23 +194,6 @@ def create_app(home=None, *, live_enabled=False, record_live=False, recordings=R
             return create(conn, DEMO, "demo-reset-" + uuid4().hex, actor, reset=True).view()
 
     app.state.reset_demo = reset
-
-    @app.get("/api/health")
-    def health(mode: OperationMode | None = Query(default=None)):
-        if offline_only and mode == "live":
-            raise HTTPException(403, "Live models are disabled on the public demo.")
-        return {"ok": True, "schema_version": SCHEMA_VERSION,
-                "routes": {"investigator": asdict(route(requested=mode)), "trueforge": trueforge.health()}}
-
-    @app.get("/api/judge/check")
-    def judge_check(lookup: judge.LookupState = Query(default="none")):
-        """Public and read-only: the synthetic last-seat case checked by the real verifier on every request."""
-        return judge.check(lookup)
-
-    @app.get("/api/judge/refund")
-    def refund_check(evidence: refund.RefundEvidence = Query(default="hidden")):
-        """Run the public refund case against the verifier without creating an audit."""
-        return refund.check(evidence)
 
     @app.get("/api/fixtures")
     def list_fixtures(principal: Principal):
@@ -278,6 +288,8 @@ def create_app(home=None, *, live_enabled=False, record_live=False, recordings=R
                     requested = data["run"]["route"][0]
                 elif control.get("status") in {"paused", "failed"}:
                     requested = control.get("requested")
+            if offline_only and requested == "live":
+                requested = None
             token = uuid4().hex
             data["run_control"] = {"status": "running", "started_at": control.get("started_at") or now(),
                                    "step": "Selecting provider", "error": None, "token": token,

@@ -83,6 +83,53 @@ def test_create_is_idempotent(client):
     assert len(client.get("/api/audits", headers=headers()).json()) == 1
 
 
+def test_offline_resume_normalizes_legacy_live_mode(tmp_path, monkeypatch):
+    from missingapi.api import create_app, routes
+
+    app = create_app(tmp_path, inline_worker=True, offline_only=True)
+    client = TestClient(app)
+    url, audit = new_audit(client)
+    store = app.state.store
+    with store.transaction(write=True) as conn:
+        data = store.read(conn, audit["audit_id"])
+        data["run_control"] = {"status": "failed", "requested": "live"}
+        store.save(conn, data)
+
+    select = routes.select_route
+
+    def offline_select(fixture_id, requested, **kwargs):
+        assert requested != "live"
+        assert not kwargs["live_enabled"]
+        return select(fixture_id, requested, **kwargs)
+
+    monkeypatch.setattr(routes, "select_route", offline_select)
+    response = client.post(url + "/investigate", headers=headers())
+    assert response.status_code == 202
+    assert response.json()["mode"] == "replay"
+    reloaded = client.get(url, headers=headers()).json()
+    assert reloaded["run"]["status"] == "paused"
+    assert reloaded["mode"] == "replay"
+
+
+def test_stale_lookup_stays_insufficient_on_store_reload(tmp_path):
+    from missingapi.api import create_app
+
+    browser = TestClient(create_app(tmp_path))
+    current_url, current = new_audit(browser)
+    current = lookup(browser, current_url, current["revision"])
+    assert current["finding"]["verdict"] == "SUFFICIENT"
+
+    stale = post(browser, "/api/audits", {"fixture_id": "airline-interline-lag", "idempotency_key": "lag"})
+    stale_url = "/api/audits/" + stale["audit_id"]
+    stale = lookup(browser, stale_url, stale["revision"])
+    assert stale["finding"]["verdict"] == "INFORMATION_GAP"
+
+    reloaded = TestClient(create_app(tmp_path))
+    assert reloaded.get(current_url, headers=headers()).json()["finding"]["verdict"] == "SUFFICIENT"
+    assert reloaded.get(stale_url, headers=headers("service_owner")).json()["finding"] == stale["finding"]
+    assert post(reloaded, stale_url + "/verify")["verdict"] == "INFORMATION_GAP"
+
+
 def test_role_and_candidate_validation(client):
     url, audit = new_audit(client)
     assert client.get(url).status_code == 401
