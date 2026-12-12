@@ -557,6 +557,6 @@ The "Every result has a name" strip faded 30% of its width at each side, and sec
 - A global 72ch paragraph measure left centred subtitles pinned left by up to 247px. Centred headings now centre the paragraph box (df38dc2).
 - Cards sit on their own dark plates with text at 4.5:1 or better. The selected card gets a warm border, a glow and a heavier name. Section spacing drops by about 290px at desktop widths. Under reduced motion the strip has no transitions (e8a29a7).
 - Keyboard focus scrolled the clipped strip on top of its transform and moved the selected card 962px off centre. The strip now uses `overflow: clip` plus a scroll guard (e8a29a7).
-- After an independent review, the edge fade scales with width (9%, 48–160px), so it covers only the clipped tails of the outermost cards (fd064c6).
+- After an independent review, the edge fade scales with width (9%, 48–160px), so it covers only the clipped tails of the outermost cards (fd064c6). A second review found the opening quote mark touching the text on phones and tablets; the quote is indented there (0a0391d).
 - A homepage-wide audit for masks, dimming, blur, contrast and alignment also found two other off-centre subtitles (fixed by the same rule) and the command window's placeholder and hint text below 4.5:1 (8acc349).
 Test added (equal or stronger): subtitle centring, fade width no more than max(64px, 12%), contrast on every card centred outside the fade, and keyboard selection centring at 1440, 2560 and 390px.
