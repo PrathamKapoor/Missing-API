@@ -147,4 +147,4 @@ replay check <bundle.json>  → recomputes; exit 0 "finding match / repair match
 | Landing | Hero copy and links; refund example, use cases, how it works, FAQ | web/src/landing/Story.tsx, story.css, Landing.tsx, Hero.tsx | 1c06255 | D-009, D-010, D-011 |
 | Landing nav/footer | Six nav links + Walkthrough; footer links to FAQ and walkthrough | web/src/landing/SiteNav.tsx, Sections.tsx, story.css | bae617c | D-012 |
 | Tests | Homepage example, FAQ deep link, accordion, nav/footer/menu links | e2e/test_landing.py | 70ebba8 | D-009 to D-012 |
-| Docs | decisions.md, flow.md, handoff.md added | decisions.md, flow.md, handoff.md | uncommitted | D-013 |
+| Docs | decisions.md, flow.md, handoff.md added | decisions.md, flow.md, handoff.md | d665a17 | D-013 |

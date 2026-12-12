@@ -130,7 +130,7 @@ acceptance-audit, judge-walkthrough, README and homepage work (commits 3f1bd8a t
 - Files: web/src/landing/SiteNav.tsx, web/src/landing/Sections.tsx, web/src/landing/story.css
 
 ### D-013: Repository documentation files decisions.md, flow.md and handoff.md added
-- Date / phase / commit: 2026-12-12, documentation, uncommitted
+- Date / phase / commit: 2026-12-12, documentation, d665a17
 - Context: Session rules require these three files in the repository root.
 - Decision: Create them; decisions start at D-001 with the work from 3f1bd8a onward.
 - Why: User instruction.
