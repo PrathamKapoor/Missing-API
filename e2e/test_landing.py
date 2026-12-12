@@ -382,6 +382,43 @@ def test_refund_fork_reports_a_service_failure_and_retries(browser: Browser) -> 
         context.close()
 
 
+def test_use_case_selector_switches_by_keyboard_and_reveals_the_check(browser: Browser) -> None:
+    context = browser.new_context(viewport={"width": 1440, "height": 900})
+    page = context.new_page()
+    try:
+        page.goto(f"{BASE_URL}/", wait_until="networkidle")
+        uses = page.locator("#uses")
+        expect(uses).to_contain_text("Illustrative use cases")
+        expect(uses.get_by_role("heading", name="What would you check first?")).to_be_visible()
+        delivery = uses.get_by_role("tab", name="Delivery")
+        access = uses.get_by_role("tab", name="Access")
+        expect(delivery).to_have_attribute("aria-selected", "true")
+        panel = uses.get_by_role("tabpanel")
+        expect(panel.get_by_role("heading", name="It says delivered. Where's the parcel?")).to_be_visible()
+        expect(panel).to_contain_text("Tracking can't distinguish a locker delivery from a wrong address.")
+        check = panel.locator(".ma-uses2__check")
+        expect(check).to_be_hidden()
+        panel.get_by_role("button", name="What settles it?").click()
+        expect(check).to_have_text("Ask the customer to check the locker before sending a replacement.")
+        # arrow keys move between situations; the reveal resets for the new one
+        delivery.focus()
+        page.keyboard.press("ArrowRight")
+        expect(access).to_be_focused()
+        expect(access).to_have_attribute("aria-selected", "true")
+        expect(delivery).to_have_attribute("tabindex", "-1")
+        expect(panel.get_by_role("heading", name="Approved yesterday. Still valid today?")).to_be_visible()
+        expect(panel).to_contain_text("An approval can outlive the access it granted.")
+        expect(panel.locator(".ma-uses2__check")).to_be_hidden()
+        page.keyboard.press("Tab")
+        page.keyboard.press("Enter")
+        expect(panel.locator(".ma-uses2__check")).to_have_text("Check scope and expiry. Ask a reviewer if either is unclear.")
+        page.keyboard.press("Shift+Tab")
+        page.keyboard.press("Home")
+        expect(delivery).to_have_attribute("aria-selected", "true")
+    finally:
+        context.close()
+
+
 def test_faq_direct_link_first_answer_open_and_keyboard_toggle(browser: Browser) -> None:
     for width, height in ((1440, 900), (390, 844)):
         context = browser.new_context(viewport={"width": width, "height": height})

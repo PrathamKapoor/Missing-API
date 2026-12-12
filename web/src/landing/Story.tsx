@@ -8,60 +8,6 @@ import { JUDGE } from "./content";
  * the one example the product actually computes.
  */
 
-const USES = [
-  {
-    id: "parcel",
-    title: "A parcel marked delivered",
-    rows: [
-      ["Who decides", "A support assistant handling a missing-parcel claim."],
-      ["What they can see", "Carrier tracking says “delivered” to the customer's address."],
-      ["What they can't tell", "Whether the parcel is in the building's locker or was left at the wrong address. Tracking looks the same for both."],
-      ["What lets them act", "Ask the customer for specific evidence, such as a check of the building locker, before deciding whether to send a replacement."],
-    ],
-    outcome: "Ask a person",
-  },
-  {
-    id: "access",
-    title: "A contractor asks for access",
-    rows: [
-      ["Who decides", "An IT assistant handling an access request."],
-      ["What they can see", "The access record says “approved”."],
-      ["What they can't tell", "Whether that approval is still valid or has already expired."],
-      ["What lets them act", "The approval's scope and expiry date, or a reviewer's confirmation, before it grants anything."],
-    ],
-    outcome: "Look up the scope, or ask a reviewer",
-  },
-] as const;
-
-export function UseCases() {
-  return (
-    <section id="uses" className="ma-uses" aria-labelledby="uses-title" tabIndex={-1}>
-      <div className="ma-uses__inner">
-        <span className="ma-kicker">Where you would use it · illustrative use cases</span>
-        <h2 id="uses-title">The same question shows up everywhere an agent acts.</h2>
-        <div className="ma-uses__grid">
-          {USES.map((u) => (
-            <article key={u.id} className="ma-uses__card" aria-labelledby={`use-${u.id}`}>
-              <h3 id={`use-${u.id}`}>{u.title}</h3>
-              <dl>
-                {u.rows.map(([k, v]) => (
-                  <div key={k} data-k={k}>
-                    <dt>{k}</dt>
-                    <dd>{v}</dd>
-                  </div>
-                ))}
-              </dl>
-              <p className="ma-uses__outcome">
-                <span>Outcome</span> {u.outcome}
-              </p>
-            </article>
-          ))}
-        </div>
-      </div>
-    </section>
-  );
-}
-
 const STEPS = [
   ["Define the decision", "Retry the refund, or don't. The policy says the customer is paid exactly once."],
   ["List what the agent may see", "The refund request and the processor's reply. The settlement record exists, but it is not among the agent's tools."],

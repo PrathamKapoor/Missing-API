@@ -1,0 +1,59 @@
+/* What would you check first? An underlined selector, one illustration and the check it reveals. */
+.ma-landing .ma-uses2 { padding: 128px 24px; background: #000; }
+.ma-landing .ma-uses2__inner { max-width: 1080px; margin: 0 auto; text-align: center; }
+.ma-landing .ma-uses2__label { margin: 0 auto; color: var(--ma-grey-1); font-size: var(--t-caption); font-weight: 500; }
+.ma-landing .ma-uses2 h2 { margin: 14px auto 0; color: #fff; }
+.ma-landing .ma-uses2__tabs { display: inline-flex; gap: 36px; margin-top: 28px; }
+.ma-landing .ma-uses2__tab {
+  position: relative; padding: 6px 2px 10px; border: 0; background: none; cursor: pointer;
+  color: var(--ma-grey-1); font: inherit; font-size: var(--t-sub); line-height: var(--t-sub-lh);
+  letter-spacing: var(--t-sub-track); font-weight: 600; transition: color 0.25s;
+}
+.ma-landing .ma-uses2__tab::after {
+  content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 2px; border-radius: 2px;
+  background: #ff6363; transform: scaleX(0); transform-origin: left; transition: transform 0.35s cubic-bezier(0.25, 1, 0.5, 1);
+}
+.ma-landing .ma-uses2__tab:hover { color: #d7d8da; }
+.ma-landing .ma-uses2__tab[aria-selected="true"] { color: #fff; }
+.ma-landing .ma-uses2__tab[aria-selected="true"]::after { transform: scaleX(1); }
+.ma-landing .ma-uses2__tab:focus-visible { outline: 2px solid var(--ma-focus); outline-offset: 4px; border-radius: 4px; }
+
+.ma-landing .ma-uses2__panel {
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: center; gap: 56px;
+  margin-top: 48px; padding: 48px 0 0; border-top: 1px solid rgba(255, 255, 255, 0.08); text-align: left;
+  animation: ma-uses2-in 0.45s ease-out both;
+}
+@keyframes ma-uses2-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+.ma-landing .ma-uses2__art { display: grid; place-items: center; }
+.ma-landing .ma-uses2__svg { width: 100%; max-width: 420px; height: auto; overflow: visible; }
+.ma-landing .ma-uses2__line { fill: none; stroke: rgba(255, 255, 255, 0.78); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.ma-landing .ma-uses2__dim { stroke: rgba(255, 255, 255, 0.32); }
+.ma-landing .ma-uses2__accent { fill: none; stroke: #ff6363; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.ma-landing .ma-uses2__accent-fill { fill: rgba(255, 99, 99, 0.85); stroke: none; }
+.ma-landing .ma-uses2__dash { stroke-dasharray: 5 6; animation: ma-uses2-dash 1.6s linear infinite; }
+@keyframes ma-uses2-dash { to { stroke-dashoffset: -22; } }
+.ma-landing .ma-uses2__q { fill: #ff6363; font-family: var(--ma-display); font-size: 28px; font-weight: 700; }
+
+.ma-landing .ma-uses2__text h3 { margin: 0; color: #fff; }
+.ma-landing .ma-uses2__gap { margin: 14px 0 0; max-width: 30em; color: var(--ma-grey-1); font-size: var(--t-lead); line-height: var(--t-lead-lh); }
+.ma-landing .ma-uses2__reveal {
+  margin-top: 24px; padding: 0; border: 0; background: none; cursor: pointer; color: #fff;
+  font: inherit; font-size: var(--t-control); font-weight: 600;
+  text-decoration: underline; text-decoration-color: var(--ma-red); text-underline-offset: 5px; min-height: 44px;
+}
+.ma-landing .ma-uses2__reveal:focus-visible { outline: 2px solid var(--ma-focus); outline-offset: 3px; border-radius: 4px; }
+.ma-landing .ma-uses2__check {
+  margin: 8px 0 0; max-width: 30em; padding: 14px 18px; border-left: 2px solid #5fd39a; background: rgba(95, 211, 154, 0.06);
+  color: #fff; font-size: var(--t-body); line-height: 1.55; font-weight: 500; animation: ma-uses2-in 0.4s ease-out both;
+}
+.ma-landing .ma-uses2__check[hidden] { display: none; }
+
+@media (max-width: 767px) {
+  .ma-landing .ma-uses2 { padding: 96px 20px; }
+  .ma-landing .ma-uses2__panel { grid-template-columns: 1fr; gap: 24px; margin-top: 32px; padding-top: 32px; }
+  .ma-landing .ma-uses2__svg { max-width: 300px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ma-landing .ma-uses2__panel, .ma-landing .ma-uses2__check, .ma-landing .ma-uses2__dash { animation: none; }
+  .ma-landing .ma-uses2__tab, .ma-landing .ma-uses2__tab::after { transition: none; }
+}
