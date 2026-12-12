@@ -2,6 +2,7 @@
 # -Live uses the Gemini investigator when GEMINI_API_KEY is set (in the shell or in .env); otherwise the recorded replay runs.
 param([switch]$Reset, [switch]$Live, [int]$Port = 8000)
 $ErrorActionPreference = 'Stop'
+$PSNativeCommandUseErrorActionPreference = $true
 $root = Split-Path -Parent $PSScriptRoot
 Set-Location $root
 
