@@ -9,6 +9,7 @@ import { Verdicts } from './Verdicts';
 import './landing.css';
 import './story.css';
 import './nav-morph.css';
+import './type.css';
 
 export default function Landing() {
   // In-page links should move keyboard focus along with the scroll position.
@@ -32,7 +33,7 @@ export default function Landing() {
   }, []);
 
   return (
-    <div className="ma-root">
+    <div className="ma-root ma-landing">
       <a className="ma-skip" href="#main">
         Skip to content
       </a>
