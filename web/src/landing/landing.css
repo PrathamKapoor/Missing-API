@@ -476,7 +476,7 @@ html[data-view='landing'] body {
   overflow: hidden;
 }
 .ma-win__placeholder {
-  color: rgba(255, 255, 255, 0.4);
+  color: rgba(255, 255, 255, 0.6);
 }
 .ma-win__caret {
   display: inline-block;
@@ -510,7 +510,7 @@ html[data-view='landing'] body {
   white-space: nowrap;
 }
 .ma-win__hint {
-  color: rgba(255, 255, 255, 0.45);
+  color: rgba(255, 255, 255, 0.62);
   font-size: 12px;
 }
 .ma-win__body {
