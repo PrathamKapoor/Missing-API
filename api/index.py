@@ -3,17 +3,22 @@ from collections import OrderedDict
 from dataclasses import dataclass
 from functools import partial
 from pathlib import Path
+import os
 import re
 from shutil import rmtree
 from threading import Lock
 from uuid import uuid4
+import zlib
 
+import httpx
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse
 from starlette.concurrency import run_in_threadpool
 from starlette.datastructures import MutableHeaders
 from starlette.types import ASGIApp, Receive, Scope, Send
 
+
+from missingapi.demo_storage import dispatch
 from missingapi.agent.providers import select_route
 from missingapi.api import create_app
 from missingapi.api.routes import DEMO, authenticate, public_routes
@@ -110,11 +115,21 @@ class DemoSessions:
         try:
             if route in {"audits", "demo/reset", "fixtures"} or route.startswith("audits/"):
                 authenticate(request.headers.get("x-principal"), request.headers.get("x-role"))
-            session_id, session = await run_in_threadpool(self.acquire, request.cookies.get("mapi_demo", ""))
+            cookie = request.cookies.get("mapi_demo", "")
+            token = os.getenv("BLOB_READ_WRITE_TOKEN")
+            if token:
+                session_id, events = await dispatch(token, cookie if SESSION_ID.fullmatch(cookie) else None,
+                                                    session_app, routed, receive)
+                for event in events:
+                    await wrap(event)
+                return
+            if os.getenv("VERCEL_ENV") == "production":
+                raise HTTPException(503, "Shared demo storage is not configured.")
+            session_id, session = await run_in_threadpool(self.acquire, cookie)
         except HTTPException as exc:
             response = JSONResponse({"detail": exc.detail}, status_code=exc.status_code)
             return await response(scope, receive, wrap)
-        except OSError:
+        except (OSError, httpx.HTTPError, ValueError, KeyError, zlib.error):
             response = JSONResponse({"detail": "Demo session storage is unavailable."}, status_code=503)
             return await response(scope, receive, wrap)
 
