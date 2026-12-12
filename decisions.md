@@ -508,3 +508,22 @@ Its entries are kept here as D-039 to D-051.
 - Alternatives considered: none
 - Consequences: Future sessions append decisions here and update flow.md in the same commit as the code change.
 - Files: decisions.md, flow.md, handoff.md
+
+
+### D-053 — Ship the Vercel entry point and rewrites with the source
+- The static GitHub build lacked the Python function and rewrites included in the working manual deployment.
+- The root configuration builds the existing web client and maps direct workbench, judge and API requests. The Python entry point completes each investigator step before returning its response. The local launcher keeps its existing background execution mode.
+- The integration test verifies rewrite parameters, per-browser isolation and the recorded clarification checkpoint. Hosted rollout remains separate.
+- Implementation: 5912e44 and eebacfc. This supersedes the deployment configuration in D-036.
+
+### D-054 — Verify the refund decision in the backend while the UI awaits approval
+- Reuse the synthetic refund fixture. A hidden ledger causes an information gap. An unavailable ledger returns Unknown and withholds recommendations. A usable ledger distinguishes the allowed decisions.
+- The refund drill records a pause, restoration and recheck. The owner-facing report names the fallback while evidence is unavailable.
+- The candidate uses the exact published frontend and its existing browser expectations. The earlier draft that connects the homepage to the new endpoint remains separate pending owner validation.
+- Implementation: 35f972d, b11731a and 4b605c3.
+
+
+### D-055 — Keep the documented Unix launcher executable
+- The documented `./scripts/run.sh` command requires Git to mark the launcher as executable in fresh checkouts.
+- The change restores that mode. A clean Linux checkout installed the dependencies, built the frontend and served all three pages.
+- Implementation: c51afa7.

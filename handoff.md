@@ -1,5 +1,11 @@
 # Project Handoff
 
+## Current release candidate
+
+- The branch `build/ui-unchanged` starts at published documentation commit `317be17`. The sections below preserve the original project history.
+- The candidate adds repository-owned Vercel routing and the Python adapter, the refund verifier endpoint, the hold-and-escalate report, and an evidence runner. The published frontend is the review baseline. The earlier refund homepage wiring is preserved in the separate local draft at `e617896`.
+- See [build evidence](docs/design/remediation-evidence.md) for verified results and outstanding submission evidence. The build remains local pending owner review. The clean Linux launch, 79 unit and service tests, 33 browser and API tests, three public controls and offline bundle verification passed.
+
 ## 1. Current Phase
 - Phase: post-submission hardening and homepage clarity. The repo has no formal phase numbers; `flow.md` "Project history by phase" lists the phases so far: design and core build, landing page and redesign, acceptance audit, judge walkthrough and homepage.
 - Latest subphase: the homepage explanation (refund example, use cases, how it works, FAQ), followed by rebuilding these three documents to cover the whole project.

@@ -1,6 +1,6 @@
 # Flow
 
-How the system works. Names below are checked against the code at commit 70ebba8.
+How the system works. The deployment and refund entries below cover the candidate based on GitHub commit 317be17.
 
 ## 1. Processes and entry points
 
@@ -10,7 +10,7 @@ How the system works. Names below are checked against the code at commit 70ebba8
 | Offline replay CLI | `python -m missingapi.replay verify|repairs|bundle|check …` | `missingapi/replay.py::main` |
 | Independent evaluator | `python e2e/evaluate_independent.py …` | `e2e/evaluate_independent.py` |
 | Web build | `cd web; npm run build` (`tsc -b && vite build`) → `web/dist` | `web/src/main.tsx` |
-| Hosted demo | https://missingapi.vercel.app | Vercel project settings live outside this repo (no `vercel.json`) |
+| Hosted demo | https://missingapi.vercel.app | `vercel.json` builds and rewrites paths. `api/index.py` runs the Python entry point with per-browser temporary state. |
 
 Configuration (`.env.example`, placeholders only): `GEMINI_API_KEY` (optional, live mode), `MISSINGAPI_MODEL` (optional),
 `MISSINGAPI_HOME` (state directory, default `var`). The key value is never stored in the repo.
@@ -108,6 +108,12 @@ GET /api/judge/check?lookup=none|current|stale    missingapi/api/routes.py → m
  └─ verify() + search_repairs() + cross_check on every request; invalid value → 422
 ```
 Page: `/judge` → `web/src/judge/Judge.tsx` fetches the three states as the visitor clicks.
+
+The public `GET /api/judge/refund?evidence=hidden|current|timeout` runs `verify()` against the existing synthetic
+refund fixture. It emits recommendations only when the ledger is available and the verifier finds sufficient
+evidence. `scripts/refund_drill.py` drives timeout and recovery through the audit API and writes the trace and report.
+The public homepage continues to present the original illustrative refund story pending owner validation.
+
 
 ## 8. Web app routing
 

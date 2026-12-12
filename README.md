@@ -151,15 +151,19 @@ starts the case again while the app runs.
 These steps were exercised on Windows 11 with PowerShell 7, Python 3.13 and Node 24. The macOS and Linux launcher
 was not run for this revision.
 
-**The hosted demo** at [missingapi.vercel.app](https://missingapi.vercel.app) is built by Vercel from this
-repository. Its project settings live in Vercel, not in this repository, so the reproducible equivalent is the local
-launcher above. The hosted copy keeps audits in temporary storage on whichever function instance answers: an audit
-created in one session may not be found from another, and it does not survive an instance being replaced. Treat
-hosted workspaces as disposable; durable, resumable audits across instances have not been tested.
+**The hosted demo** is on [Vercel](https://missingapi.vercel.app). From the repository root, `vercel.json` builds
+the web client, serves `web/dist` and maps the workbench, judge and API routes. The Python entry point stores synthetic
+demo audits on the function instance's temporary disk. Use the local launcher for reproducible investigations.
+See the [build evidence](docs/design/remediation-evidence.md) for the rollout status and the refund drill.
 
 ---
 
 ## Reproduce the reported results
+
+The Linux candidate at `c51afa7` passed 79 unit and service tests, 33 browser and API tests, and all three
+public controls. The build passed and lint reported zero errors and 25 existing warnings. The documented Unix launcher
+installed and started the app from a clean checkout. See the [build evidence](docs/design/remediation-evidence.md).
+The Windows run below records the earlier private-fixture reproduction.
 
 Tested from a clean clone of commit [`3f13d3d`](https://github.com/PrathamKapoor/Missing-API/commit/3f13d3d2b749e01088ba716f3f4996fbdedfd5e5)
 on Windows 11 (PowerShell 7, Python 3.13, Node 24), in recorded mode with no API key. Every command runs from the
