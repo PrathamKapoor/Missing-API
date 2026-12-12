@@ -1,23 +1,40 @@
 # Project Handoff
 
 ## 1. Current Phase
-- Phase: post-submission hardening and homepage clarity (no formal phase number in the repo).
-- Subphases completed this session: acceptance-audit fixes; judge walkthrough at `/judge`; README refresh and screenshots; homepage explanation (refund example, use cases, how it works, FAQ).
-- Overall objective: The Missing API checks whether an AI agent had the information it needed to make a decision (verifier + Z3), and proposes, rehearses and releases the cheapest permitted repair with two human approvals. Demo case: airline last seat (synthetic).
-- Status: complete. Repository and hosted demo are at commit 70ebba8 (plus the commit that adds these three docs).
+- Phase: post-submission hardening and homepage clarity. The repo has no formal phase numbers; `flow.md` "Project history by phase" lists the phases so far: design and core build, landing page and redesign, acceptance audit, judge walkthrough and homepage.
+- Latest subphase: the homepage explanation (refund example, use cases, how it works, FAQ), followed by rebuilding these three documents to cover the whole project.
+- Overall objective: The Missing API checks whether an AI agent had the information it needed to make one bounded decision. A deterministic verifier decides this and Z3 checks it. Where the agent lacked information, the product proposes, rehearses and releases the cheapest permitted repair, with two human approvals. The demonstration case is a synthetic airline last-seat decision.
+- Status: complete. `main` and the hosted demo match the latest pushed commit.
 
 ## 2. Work Completed
-- **Scope parity (D-001):** `agent_scope(model)` in `missingapi/contract.py` is the default scope for `verify()`, the service (`Audit.scope`), replay bundles and landing data. A wider scope is labelled "Reviewer what-if, not the agent's view (adds …):" and fills `Finding.reviewer_only`.
-- **Contract validation (D-002):** `FrozenModel._actions_are_declared` rejects undeclared actions and duplicate ids; runtime guard in `verifier/core.verify`; service 422 for invalid fixtures, 409 for invalid stored audits; CLI exit 2.
-- **Evaluator (D-003):** `e2e/evaluate_independent.py` refuses empty/mismatched evaluations, prints "Evaluated N of M", checks `model_digest` in API mode.
-- **Duplicate-release test (D-004):** builds its own releasable audit; the e2e suite has no skips.
-- **Judge walkthrough (D-005, D-006):** `GET /api/judge/check?lookup=none|current|stale` computes on every request; `/judge` page labels "Your choice / Computed now / Recorded run".
-- **Phone header (D-007):** investigator mode pill always visible.
-- **README (D-008):** tested revision 3f13d3d and counts at fd9821b; three workbench screenshots re-shot from the dark UI at 267e300.
-- **Homepage (D-009 to D-012):** new hero line and links ("See an example", "Try the interactive walkthrough"); `RefundExample`, `UseCases`, `HowItWorks`, `Faq` in `web/src/landing/Story.tsx`; nav trimmed to six links plus Walkthrough; footer and phone menu link to the FAQ and walkthrough; direct `/#faq` scrolls and focuses.
-- Non-obvious: the refund/parcel/access stories are illustrations only (labelled); only the airline case and `/judge` are computed.
+Whole project, in order. The decision numbers refer to `decisions.md`; the call order is in `flow.md`.
+- **Design (D-001 to D-005):** The scope is one bounded decision on synthetic airline data. The verifier groups worlds by what the agent can observe and intersects their valid actions, producing an inclusion-minimal witness. Z3 checks the result independently. Repair candidates must be permitted by the data owner and are searched cheapest first, with ties shown; "cheapest" is claimed only after a complete search.
+- **Core build (D-006 to D-022):** Pieces built:
+  - the shared pydantic contract and the airline fixtures;
+  - the verifier, repair search and offline replay;
+  - eleven independent fixtures whose expected labels are kept private;
+  - the FastAPI and SQLite service with role headers, a synthetic partner for rehearsals and idempotent release;
+  - the React workbench;
+  - one-command launchers;
+  - the AS-5 freshness assumption and the lag fixture;
+  - background investigations and the AS-4 partner question;
+  - a recorded live run as the default investigator;
+  - repair search required before approval, and released receipts marked superseded;
+  - Unknown for an incomplete catalog or an unavailable source;
+  - the landing-data projection, the evaluator's offline mode with public control labels, and `replay bundle`.
+
+  TrueForge is detected at runtime and reported as unavailable.
+- **Landing page and redesign (D-023 to D-035):** The landing page moved to `/` and the workbench to `/workbench`. The landing page became a full product tour in the dark visual system the owner approved. Theme tokens, the logo mark and the favicon are now shared, and the workbench was restyled to match. The workbench also shows which evidence changed, names the next-step button after its action, shows the verified verdict change on each repair, and reads more easily at a glance. On the landing page, the case comes first, the hero is full-bleed, and there are a module scroller, a component-flow canvas and a live preview of the real workbench.
+- **Acceptance audit (D-039 to D-044):** One default scope (`agent_scope`) everywhere; actions outside the contract rejected; fixes for the gaps an independent review found; the evaluator refuses empty or mismatched runs; the AS-4 mismatch in API mode is accepted and documented; the duplicate-release test is self-contained.
+- **Judge walkthrough (D-045):** `GET /api/judge/check?lookup=none|current|stale` is computed on every request, and the `/judge` page labels each value "Your choice", "Computed now" or "Recorded run". The investigator mode pill is visible on phones.
+- **README (D-046, D-047):** The tested revision is 3f13d3d with its counts, and the workbench screenshots were re-shot from the dark UI.
+- **Homepage (D-048 to D-051):** A new hero line and links, the refund example, use cases, how it works, the FAQ at `/#faq`, the trimmed navigation, and footer and menu links to the FAQ and the walkthrough.
+- **Documentation (D-052):** These three files, rebuilt to cover the whole project.
+- Non-obvious: the refund, parcel and access stories are labelled illustrations. Only the airline case and `/judge` are computed.
 
 ## 3. Files Changed
+The table lists files changed since the acceptance audit (3f1bd8a onward). For files from earlier phases, see the Files line of each decision D-001 to D-038 and the phase tables in `flow.md`.
+
 | Path | Change | Why it matters |
 |---|---|---|
 | missingapi/contract.py | `AGENT_ROLE`, `agent_scope`, `reviewer_only`, `Finding.reviewer_only`, model validator | Every entry point depends on this scope and validation |
@@ -33,14 +50,14 @@
 | e2e/test_judge.py | new | Judge API + journey at 1440 and 390 |
 | e2e/test_landing.py | hero links updated; 4 new tests | Homepage regression |
 | tests/test_audit_findings.py | new | Audit regressions |
-| tests/verifier/test_verifier.py | trap declares actions A, B, C | Valid fixture under D-002 |
+| tests/verifier/test_verifier.py | trap declares actions A, B, C | Valid fixture under D-040 |
 | web/src/judge/Judge.tsx, judge.css | new | `/judge` page |
 | web/src/route.ts, web/src/main.tsx | `JUDGE_PATH`, single lazy Page | Routing |
 | web/src/landing/Story.tsx, story.css | new homepage sections and nav width rules | Homepage |
 | web/src/landing/Landing.tsx, Hero.tsx, SiteNav.tsx, Sections.tsx | section order, hero copy, nav, footer | Homepage |
 | web/src/index.css | phone mode pill | Workbench header |
 | README.md, docs/assets/*.webp | counts, tested revision, screenshots | Public docs |
-| decisions.md, flow.md, handoff.md | new | Session documentation |
+| decisions.md, flow.md, handoff.md | new, then rebuilt to cover the whole project | Kept current every session (D-052) |
 
 ## 4. Current Architecture / State
 See `flow.md` for call trees. Summary:
@@ -52,7 +69,7 @@ See `flow.md` for call trees. Summary:
 - Invariants: verdicts use `agent_scope` unless labelled what-if; Unknown is never replaced by a guess; approvals bind to a `bundle_digest` and any revision voids them; release is idempotent per key.
 
 ## 5. Decisions Made
-D-001 to D-013 in `decisions.md`. Most important to preserve: D-001 (scope), D-002 (contract validation), D-003 (evaluator refusals), D-010 (illustrative stories stay labelled).
+D-001 to D-052 in `decisions.md`. The most important to preserve: D-003 (gap semantics, never pairwise), D-005 and D-031 (claim "cheapest" only when proven), D-007 and D-018 (Unknown instead of a false "no repair"), D-008 (labels stay private), D-019 (landing facts are projected from the fixtures), D-039 and D-040 (scope and contract validation), D-042 (evaluator refusals), D-049 (illustrations stay labelled).
 
 ## 6. Requirements and Constraints
 - Commits only as PrathamKapoor <prathamkapoor027@gmail.com>; no Co-Authored-By or any tool/AI attribution in commits, docs or PRs. Push only when asked; never force-push.
@@ -81,7 +98,7 @@ Confirmed:
 - Vercel deploys from `main` with a delay; one deploy (after 70ebba8) briefly served only static files (all non-root routes 404) until the project settings were corrected outside the repo. The repo itself has no Vercel config.
 - The local server started for testing (port 8000) has stopped (exit code 4); restart with `python -m missingapi.serve --host 127.0.0.1 --port 8000 --reset-demo` before running e2e.
 Possible:
-- Adding nav links can reintroduce clipping between 961 and 1240 px (see D-012).
+- Adding nav links can reintroduce clipping between 961 and 1240 px (see D-051).
 
 ## 9. Unfinished Work
 - Update the README results table to 33 e2e tests and a new tested revision (needs a clean-clone run).
@@ -95,14 +112,14 @@ Possible:
 Expected outcome: README matching real counts; audit items closed with tests.
 
 ## 11. Critical Context
-- Default scope is `agent_scope`; do not reintroduce an all-lookups default (D-001).
+- Default scope is `agent_scope`; do not reintroduce an all-lookups default (D-039).
 - `/api/judge/check` is intentionally public; all other audit routes need `X-Principal`/`X-Role`.
 - Old `/#approval`-style links redirect to `/workbench#approval` (`resolveView` in `web/src/route.ts`, step names: case, investigation, finding, repairs, approval, report). New homepage anchors must not use those names. Known quirk: `case` is a step name, so a direct visit to `/#case` opens the workbench, while clicking the in-page `#case` link stays on the homepage (no reload).
 - `web/src/landing/lastSeatCase.json` is generated by `python -m missingapi.landing --write`; do not hand-edit.
 - Private tools and evidence: `C:\Projects\MissingAPI-work\qa\` (screenshot and journey scripts), `C:\Projects\MissingAPI-work\evaluator\` (private labels).
 
 ## 12. Agent Instructions
-- Repository state: `main` at the commit adding these docs (after 70ebba8), working tree clean, hosted site serving the same build.
+- Repository state: `main` at the latest documentation commit (code unchanged since 70ebba8), working tree clean, hosted site serving the same build.
 - Inspect first: `decisions.md`, `flow.md`, `README.md`, `missingapi/contract.py`, `missingapi/api/routes.py`, `web/src/landing/Landing.tsx`.
 - Do not rewrite: the verifier, scope and validation logic; the hero; the judge walkthrough; the e2e tests' expectations without updating `decisions.md`.
 - Preserve: authorship rules, synthetic-data labelling, lint baseline, no-skip e2e suite.

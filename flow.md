@@ -133,18 +133,65 @@ replay bundle               → writes model, scope, unavailable, finding, repai
 replay check <bundle.json>  → recomputes; exit 0 "finding match / repair match", exit 1 on any changed field
 ```
 
-## Changes in this session (2026-12-11 to 2026-12-12: audit fixes, judge walkthrough, homepage explanation)
+## 10. Landing data projection and evaluation
 
+```
+python -m missingapi.landing --write     missingapi/landing.py
+ └─ load fixtures → verify(agent_scope) / search_repairs() → web/src/landing/lastSeatCase.json   landing copy reads facts from here (D-019)
+python e2e/evaluate_independent.py [--offline] --fixtures <dir> --labels <json>
+ ├─ refuse unless fixture ids and labels match one-to-one (exit 2)        D-042
+ ├─ offline: verify()/search_repairs() per fixture; API mode: run through the service and compare model_digest
+ └─ print "Evaluated N of M", "mismatches=x/N"; exit 1 on any mismatch
+```
+Public labels: `e2e/public_control_labels.json` (3 fixtures). Private labels for `fixtures/independent/` are kept outside the repository (D-008).
+
+## Project history by phase
+
+All phases ran on 2026-12-11 and 2026-12-12. The decision numbers refer to `decisions.md`.
+
+### Design and core build (48384cf … f380269)
 | Area | Change | Files | Commit | Decision |
 |---|---|---|---|---|
-| Verifier scope | Default scope is the investigator's inventoried lookups in CLI, service, replay and landing data | missingapi/contract.py, missingapi/verifier/core.py, missingapi/api/audit.py, missingapi/replay.py, missingapi/landing.py | 3f1bd8a | D-001 |
-| Model validation | Undeclared/duplicate actions and ids rejected; 422/409 in the service | missingapi/contract.py, missingapi/verifier/core.py, missingapi/fixtures.py, missingapi/api/routes.py | 3f1bd8a, a4d7ffe | D-002 |
-| Evaluator | Refuses empty or mismatched evaluations; digest check in API mode | e2e/evaluate_independent.py | 3f1bd8a, a4d7ffe | D-003 |
-| e2e | Duplicate-release test builds its own releasable audit | e2e/test_api_negative.py | 28f0fc9 | D-004 |
-| Judge | New `/api/judge/check` and `/judge` page | missingapi/api/judge.py, missingapi/api/routes.py, web/src/judge/*, web/src/route.ts, web/src/main.tsx | ccfd933 | D-005, D-006 |
-| Workbench header | Mode pill visible on phones | web/src/index.css | 3f13d3d | D-007 |
-| README | Tested revision and counts; refreshed workbench screenshots | README.md, docs/assets/*.webp | fd9821b, 267e300 | D-008 |
-| Landing | Hero copy and links; refund example, use cases, how it works, FAQ | web/src/landing/Story.tsx, story.css, Landing.tsx, Hero.tsx | 1c06255 | D-009, D-010, D-011 |
-| Landing nav/footer | Six nav links + Walkthrough; footer links to FAQ and walkthrough | web/src/landing/SiteNav.tsx, Sections.tsx, story.css | bae617c | D-012 |
-| Tests | Homepage example, FAQ deep link, accordion, nav/footer/menu links | e2e/test_landing.py | 70ebba8 | D-009 to D-012 |
-| Docs | decisions.md, flow.md, handoff.md added | decisions.md, flow.md, handoff.md | d665a17 | D-013 |
+| Design | Product requirements, feature specification and architecture | docs/design/* | 48384cf, 8ded6f9 | D-001 to D-005 |
+| Contract | Shared schema and synthetic airline fixtures | missingapi/contract.py, missingapi/fixtures.py, fixtures/*.json | 5db7788 | D-006 |
+| Verifier | Finite-world check, repair search, Z3 cross-check, offline replay | missingapi/verifier/*, missingapi/replay.py | 5463d5e | D-003 to D-005 |
+| Verifier | An incomplete catalog gives UNKNOWN | missingapi/verifier/repair.py | 7c20a41 | D-007 |
+| Evaluation | Independent fixtures with private labels; fixtures found in subfolders | fixtures/independent/*, e2e/evaluate_independent.py | 5614c6d, 91c7e01 | D-008 |
+| Service | FastAPI, SQLite, role headers, sandbox rehearsal, idempotent release | missingapi/api/*, store.py, sandbox.py, serve.py | 14f9766 | D-009, D-022 |
+| Workbench | Evidence workbench screens; narrow screens | web/src/* | 58a63dc, 6f29c98 | D-010 |
+| Launch | run.ps1 and run.sh, .env loading, live option | scripts/*, .env.example | 57f83d9, c56745b | D-011 |
+| Freshness | AS-5 and the interline-lag fixture; a withdrawal states its assumptions | fixtures/*, missingapi/api/audit.py | c53025f, 72d5f6c, 180c666 | D-012 |
+| Investigator | Background runs, the AS-4 question, simulated runs labelled, recorded live run | missingapi/agent/*, recordings/* | 97a2f78, 6a16926 | D-013, D-014 |
+| Faults | Pending confirmation shown apart from an outage; drill restores the right source | missingapi/api/*, web/src/* | f571156, ed9e1b6 | D-015 |
+| Tests | Browser journeys, layout, reduced motion, negative API cases; liveness budget | e2e/* | 72bab0a, f380269 | D-016 |
+| Approval | Certified repair search before approval; superseded receipts | missingapi/api/*, web/src/* | fa6cf7f, e13704b | D-017 |
+| Verifier | A repair waiting on an unavailable source is UNKNOWN | missingapi/verifier/repair.py | 80a4370 | D-018 |
+| Landing data | Fixtures projected into lastSeatCase.json | missingapi/landing.py | 1e300f1 | D-019 |
+| Evaluation | Offline mode and public control labels | e2e/* | ee36ca6 | D-020 |
+| Replay | `replay bundle` freezes a fixture for the tamper check | missingapi/replay.py | f8d20db | D-021 |
+
+### Landing page, README and workbench redesign (46f63ca … 4df8bf9)
+| Area | Change | Files | Commit | Decision |
+|---|---|---|---|---|
+| Routing | Landing at /, workbench at /workbench, old step links forwarded | web/src/route.ts, main.tsx | 46f63ca, 04644d5 | D-023 |
+| Landing | Aurora fallback, then removed | web/src/vendor/reactbits/* | 4ef530c, 761ddb9 | D-024 |
+| Fonts | Inter, Geist Mono, JetBrains Mono; Atkinson removed | web/package.json | 4a765ef, f3c2b82 | D-025 |
+| Landing | Full product tour | web/src/landing/* | d1f22c6, 05704b9 | D-026 |
+| README | Rewrite, screenshots, reproduction table | README.md, docs/assets/* | 96f6d6c, 3b4abf0, 02a443d | D-027 |
+| Theme | Shared tokens, mark, favicon, workbench restyle | web/src/theme/tokens.css, brand/Logo.tsx, public/*, index.css, App.tsx | 1c69f3d, 2fd107d, a5cfe55, d79044d | D-028 |
+| Workbench | Evidence change shown; next-step label; verified verdict change; readability | web/src/* | 7e310b5, a065c61, 8df320e, 3644a3a, 2fa70d9 | D-029 to D-032 |
+| Landing | Case first, shaders, full-bleed hero, module scroller, flow canvas, live preview | web/src/landing/* | 176840a, 4f5e582, 4df8bf9 | D-033 to D-035 |
+
+### Acceptance audit, judge walkthrough and homepage (3f1bd8a … present)
+| Area | Change | Files | Commit | Decision |
+|---|---|---|---|---|
+| Verifier scope | Default scope is the investigator's inventoried lookups everywhere | missingapi/contract.py, verifier/core.py, api/audit.py, replay.py, landing.py | 3f1bd8a | D-039 |
+| Model validation | Undeclared or duplicate actions and ids rejected; 422 and 409 in the service | missingapi/contract.py, verifier/core.py, fixtures.py, api/routes.py | 3f1bd8a, a4d7ffe | D-040, D-041 |
+| Evaluator | Refuses empty or mismatched runs; digest check in API mode | e2e/evaluate_independent.py | 3f1bd8a, a4d7ffe | D-042, D-043 |
+| e2e | Duplicate-release test builds its own audit | e2e/test_api_negative.py | 28f0fc9 | D-044 |
+| Judge | `/api/judge/check` and the `/judge` page; mode pill on phones | missingapi/api/judge.py, web/src/judge/*, web/src/index.css | ccfd933, 3f13d3d | D-045 |
+| README | Tested revision and counts; screenshots re-shot | README.md, docs/assets/*.webp | fd9821b, 267e300 | D-046, D-047 |
+| Homepage | Hero copy; refund example, use cases, how it works, FAQ | web/src/landing/Story.tsx, story.css, Landing.tsx, Hero.tsx | 1c06255 | D-048 to D-050 |
+| Navigation | Six nav links plus Walkthrough; footer and menu links | web/src/landing/SiteNav.tsx, Sections.tsx, story.css | bae617c | D-051 |
+| Tests | Homepage example, FAQ deep link, accordion, links | e2e/test_landing.py | 70ebba8 | D-048 to D-051 |
+| Docs | decisions.md, flow.md and handoff.md, rebuilt to cover the whole project | decisions.md, flow.md, handoff.md | d665a17, 830dfa8, uncommitted | D-052 |
