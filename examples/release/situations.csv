@@ -1,0 +1,4 @@
+id,label,valid_actions,dashboard,same_build
+current,Tests passed on this build,proceed,green,yes
+previous,Only the previous build passed,retest,green,no
+failed,Tests failed on this build,retest,red,yes

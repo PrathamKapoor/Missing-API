@@ -1,0 +1,21 @@
+{
+  "fixture_id": "release-gate",
+  "revision": "r1",
+  "synthetic": true,
+  "title": "Can the release proceed?",
+  "summary": "A green test dashboard may describe an older build.",
+  "contract": {
+    "contract_id": "RELEASE", "revision": "c1", "title": "Release review",
+    "question": "Can the engineer proceed with this build?",
+    "objective": "Proceed only if tests passed for this exact build.",
+    "deadline": "Before promotion", "owner": "Release engineering",
+    "actions": [{"id":"proceed","label":"Proceed"},{"id":"retest","label":"Run the tests again"}],
+    "fallback": "Hold and ask the release engineer.",
+    "policy": [{"id":"P1","kind":"rule","text":"A passing result must match the candidate build. Otherwise retest."}]
+  },
+  "observations": [
+    {"id":"dashboard","label":"Test status","tool":"ci.last_result","source":"CI","provider":"Internal","purpose":"Review build status","status_vocabulary":["green","red"]},
+    {"id":"same_build","label":"Tested build matches","tool":"ci.compare_build","source":"Build records","provider":"Internal","purpose":"Check the build identifier","status_vocabulary":["yes","no"],"in_inventory":false}
+  ],
+  "candidates": []
+}
