@@ -9,13 +9,16 @@ uncertainty.
 **In the airline example, the team can withdraw a proposed integration because an existing lookup settles all four
 reviewed situations while its data is current.**
 
-[Try the walkthrough](https://missingapi.mpst.me/judge) · [Open the workbench](https://missingapi.mpst.me/workbench) ·
-[Run it locally](#run-it-locally) · [Reproduce the results](#reproduce-the-reported-results)
+[Try the walkthrough](https://missingapi.mpst.me/judge) · [Run it locally](#run-it-locally) ·
+[Reproduce the results](#reproduce-the-reported-results) · [Hosted workbench (may lose its session)](https://missingapi.mpst.me/workbench)
 
 <img src="docs/assets/home-hero.webp" alt="The Missing API homepage. The headline 'Could the agent have known?' sits over seven crimson diagonal strokes on black, with a 'Try the walkthrough' button, an 'Open workbench' link and the note 'Recorded mode by default · no API key'." width="100%" />
 
 The hosted demo at [missingapi.mpst.me](https://missingapi.mpst.me) runs in recorded mode and never calls a paid model.
-Every case is synthetic: the airlines, passengers, payments and policies are fictional.
+Every case is synthetic: the airlines, passengers, payments and policies are fictional. The two-minute walkthrough
+works on the hosted site. The full workbench keeps each session on one server instance, and the host can send a later
+request to another instance, which then reports "Audit not found"; until hosted sessions use shared storage, run the
+workbench locally.
 
 ## The incident
 
@@ -92,7 +95,8 @@ and the information gap returns.*
 
 </details>
 
-The full investigation runs in the **workbench** at [`/workbench`](https://missingapi.mpst.me/workbench). Choose a role
+The full investigation runs in the **workbench** at `/workbench`; [run it locally](#run-it-locally) for a reliable
+session. Choose a role
 under **Acting as**, then follow the **Next step** bar: the investigator starts the case, the partner data steward
 answers one question, the service owner compares repairs, and both owners approve or refuse the result.
 
@@ -223,7 +227,8 @@ whether the evidence suffices, which data it may see and who may approve a chang
 *After the existing lookup settles the case, the earlier release is superseded and both approvals stop counting.*
 
 The demo never books a seat or sends a refund. Roles are simulated with a picker; they are not production identity.
-The hosted demo isolates browser sessions on temporary function storage, which is not durable.
+The hosted demo keeps each browser session on one function instance's temporary storage. It is not durable or shared
+between instances, so a hosted workbench session can be lost partway through.
 
 <details>
 <summary>Repair comparison screen</summary>
@@ -361,7 +366,8 @@ retries. A paid team plan would follow only if those measurements justify it. No
 - A verdict holds only for the modelled situations, lookups and candidates. If engineers miss a situation, the finding
   can change.
 - The withdrawal depends on AS-5, a current partner view with results no older than 120 seconds.
-- Hosted demo data lives on temporary function storage and does not persist.
+- Hosted workbench sessions live on one function instance's temporary storage. They do not persist, and a request
+  routed to another instance loses the session. The walkthrough and the public verdict routes do not depend on it.
 - The approach has not been validated independently in the field.
 
 ## Acknowledgements and licences
