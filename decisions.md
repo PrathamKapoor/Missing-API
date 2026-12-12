@@ -4,7 +4,7 @@ Why things were done. Append new entries at the end; never edit or delete old on
 
 This file was rebuilt on 2026-12-12 to cover the whole project, at the owner's request. The sources for D-001 to
 D-038 are the commit history (48384cf to 4df8bf9), `docs/design/`, the README, and the task notes and test evidence
-kept outside the repository (`C:\Projects\MissingAPI-work\evidence`, `packets`, `coverage.md`). Where a fact could
+kept outside the repository (the private workspace's `evidence`, `packets`, `coverage.md`). Where a fact could
 not be confirmed, the entry says "unknown". The first version of this file (d665a17) began at the acceptance audit.
 Its entries are kept here as D-039 to D-051.
 
@@ -353,7 +353,7 @@ Its entries are kept here as D-039 to D-051.
 ### D-037: Work logs, review notes, raw recordings and labels stay outside the repository
 - Date / phase / commit: 2026-12-11, project rule, n/a
 - Context: Owner rule.
-- Decision: Private material lives in `C:\Projects\MissingAPI-work` and `C:\Projects\MissingAPI-submission`. Only source, tests, fixtures, docs and the replay recording are committed.
+- Decision: Private material lives in a private workspace and a private submission folder. Only source, tests, fixtures, docs and the replay recording are committed.
 - Why: Owner instruction; independent labels must stay private (D-008).
 - Alternatives considered: none
 - Consequences: Never commit `var/`, `.env`, screenshots from QA, review logs or label files.

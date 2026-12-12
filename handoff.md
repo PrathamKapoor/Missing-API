@@ -2,7 +2,7 @@
 
 ## Homepage visual pass (local, awaiting owner validation)
 
-Branch `ui/homepage-07` (worktree `MissingAPI-work/worktrees/homepage`), on top of candidate `5ee8474`. Done: compact nav, Manrope type, hero recomposition, More menu, and the results strip and alignment fixes (D-060 to D-064). 36 browser checks passed; lint is at the 24-warning baseline. Before/after captures and audits are outside the repo, in `MissingAPI-work/qa/raw/07/`. Gemini review: `MissingAPI-work/evidence/rc/gemini-verdicts-review.md`. Since then: the refund fork (fbd14c9), the use-case selector (74d7afe), the section-title consistency pass (a0999ca), the hosted dependency list (04d3dbf), the canonical domain and social preview (e14351e), the freshness wording on the walkthrough (3f245ba) and new README screenshots (86fe674). Clean-clone gates at 86fe674: 116 unit and service tests, 39 browser checks, 24 lint warnings, 10/10 local route checks, 3/3 public fixtures, refund drill passed, replay match and tamper rejection. The README was rewritten for the release. Not done: a screen recording.
+Branch `ui/homepage-07`, on top of candidate `5ee8474`. Done: compact nav, Manrope type, hero recomposition, More menu, and the results strip and alignment fixes (D-060 to D-064). 36 browser checks passed; lint is at the 24-warning baseline. Before/after captures, audits and the independent reviews are kept in the private workspace outside the repo. Since then: the refund fork (fbd14c9), the use-case selector (74d7afe), the section-title consistency pass (a0999ca), the hosted dependency list (04d3dbf), the canonical domain and social preview (e14351e), the freshness wording on the walkthrough (3f245ba) and new README screenshots (86fe674). Clean-clone gates at 86fe674: 116 unit and service tests, 39 browser checks, 24 lint warnings, 10/10 local route checks, 3/3 public fixtures, refund drill passed, replay match and tamper rejection. The README was rewritten for the release. Not done: a screen recording.
 
 ## Current release candidate
 
@@ -85,7 +85,7 @@ D-001 to D-052 in `decisions.md`. The most important to preserve: D-003 (gap sem
 
 ## 6. Requirements and Constraints
 - Commits only as PrathamKapoor <prathamkapoor027@gmail.com>; no Co-Authored-By or any tool/AI attribution in commits, docs or PRs. Push only when asked; never force-push.
-- Never commit secrets, `.env`, runtime DBs (`var/`), private work logs, raw recordings of sessions, screenshots or review logs. Private work lives outside the repo (`C:\Projects\MissingAPI-work`, `C:\Projects\MissingAPI-submission`).
+- Never commit secrets, `.env`, runtime DBs (`var/`), private work logs, raw recordings of sessions, screenshots or review logs. Private work lives outside the repo (a private workspace, a private submission folder).
 - Never commit `paper/`, `research/` or `.tex` files.
 - Keep the full-width animated hero and its reduced-motion behaviour; keep `/judge` reachable from the homepage.
 - Keep oxlint at the 25-warning baseline (0 errors).
@@ -98,7 +98,7 @@ Run on 2026-12-12 against the app served on 127.0.0.1:8000 from this tree (commi
 - `python -m pytest tests -q` → 76 passed, 1 warning.
 - `python -m pytest e2e -q -rs` → 33 passed, 0 skipped.
 - `python -m pytest e2e/test_landing.py e2e/test_judge.py -q` → 20 passed.
-- Browser script (private, MissingAPI-work/qa/home_judge_flow.py) locally and against https://missingapi.vercel.app at 1440 and 390: hero link → `/judge`; none → INFORMATION_GAP; current → "The change request is withdrawn"; stale → INFORMATION_GAP; keyboard focus ring on every stop; direct `/#faq` lands on the FAQ with the first answer open; `/workbench` loads with no page errors.
+- Browser script (private, kept outside the repo) locally and against https://missingapi.vercel.app at 1440 and 390: hero link → `/judge`; none → INFORMATION_GAP; current → "The change request is withdrawn"; stale → INFORMATION_GAP; keyboard focus ring on every stop; direct `/#faq` lands on the FAQ with the first answer open; `/workbench` loads with no page errors.
 - Hosted API (curl): `/api/judge/check` none → INFORMATION_GAP/REPAIR_FOUND, current → SUFFICIENT/NOT_NEEDED, stale → INFORMATION_GAP/REPAIR_FOUND, Z3 agrees in all; `lookup=bogus` → 422; `/api/fixtures` without headers → 401.
 - Not tested on the hosted site: a full workbench investigation through approvals and release.
 - Earlier (3f13d3d, clean clone): public evaluation 3/3, 0 mismatches; private 11/11; bundle check exit 0; tampered bundle exit 1; empty folder exit 2. Parity runner over 500 seeds: 0 disagreements.
@@ -114,7 +114,7 @@ Possible:
 
 ## 9. Unfinished Work
 - Update the README results table to 33 e2e tests and a new tested revision (needs a clean-clone run).
-- Human-only items for the submission video: real approval clicks by a person, narration and editing, and three timed first-time testers. Plan in `C:\Projects\MissingAPI-submission\recording-plan.md` (outside the repo).
+- Human-only items for the submission video: real approval clicks by a person, narration and editing, and three timed first-time testers. The recording plan is kept outside the repo.
 - Queued, not started: client acceptance pass from `Missing_API_Client_Audit.html` (in Downloads; audited revision 02a443d). Start only when the owner confirms.
 
 ## 10. Next Subphase
@@ -128,7 +128,7 @@ Expected outcome: README matching real counts; audit items closed with tests.
 - `/api/judge/check` is intentionally public; all other audit routes need `X-Principal`/`X-Role`.
 - Old `/#approval`-style links redirect to `/workbench#approval` (`resolveView` in `web/src/route.ts`, step names: case, investigation, finding, repairs, approval, report). New homepage anchors must not use those names. Known quirk: `case` is a step name, so a direct visit to `/#case` opens the workbench, while clicking the in-page `#case` link stays on the homepage (no reload).
 - `web/src/landing/lastSeatCase.json` is generated by `python -m missingapi.landing --write`; do not hand-edit.
-- Private tools and evidence: `C:\Projects\MissingAPI-work\qa\` (screenshot and journey scripts), `C:\Projects\MissingAPI-work\evaluator\` (private labels).
+- Private tools and evidence: the private `qa` folder (screenshot and journey scripts), the private `evaluator` folder (private labels).
 
 ## 12. Agent Instructions
 - Repository state: `main` at the latest documentation commit (code unchanged since 70ebba8), working tree clean, hosted site serving the same build.
