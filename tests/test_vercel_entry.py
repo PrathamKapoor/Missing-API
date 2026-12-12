@@ -103,3 +103,14 @@ def test_hosted_demo_refuses_live_calls_before_model_probe(tmp_path, monkeypatch
         path = f"/api/audits/{audit['audit_id']}/investigate"
         assert browser.post(path, json={"mode": "live"}).status_code == 403
         assert browser.post(path, json={"mode": "replay"}).status_code == 202
+
+
+def test_hosted_requirements_match_the_package_dependencies():
+    import tomllib
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[1]
+    declared = set(tomllib.loads((root / "pyproject.toml").read_text(encoding="utf-8"))["project"]["dependencies"])
+    hosted = {line.strip() for line in (root / "requirements.txt").read_text(encoding="utf-8").splitlines()
+              if line.strip() and not line.startswith("#")}
+    assert hosted == declared
