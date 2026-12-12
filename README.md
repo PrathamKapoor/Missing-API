@@ -10,15 +10,14 @@ uncertainty.
 reviewed situations while its data is current.**
 
 [Try the walkthrough](https://missingapi.mpst.me/judge) · [Run it locally](#run-it-locally) ·
-[Reproduce the results](#reproduce-the-reported-results) · [Hosted workbench (may lose its session)](https://missingapi.mpst.me/workbench)
+[Reproduce the results](#reproduce-the-reported-results) · [Open the workbench](https://missingapi.mpst.me/workbench)
 
 <img src="docs/assets/home-hero.webp" alt="The Missing API homepage. The headline 'Could the agent have known?' sits over seven crimson diagonal strokes on black, with a 'Try the walkthrough' button, an 'Open workbench' link and the note 'Recorded mode by default · no API key'." width="100%" />
 
 The hosted demo at [missingapi.mpst.me](https://missingapi.mpst.me) runs in recorded mode and never calls a paid model.
-Every case is synthetic: the airlines, passengers, payments and policies are fictional. The two-minute walkthrough
-works on the hosted site. The full workbench keeps each session on one server instance, and the host can send a later
-request to another instance, which then reports "Audit not found"; until hosted sessions use shared storage, run the
-workbench locally.
+Every case is synthetic: the airlines, passengers, payments and policies are fictional. The walkthrough is stateless.
+The workbench uses private, short-lived snapshots so that a different function instance can continue the same
+investigation. Use the same browser and domain. Export the evidence bundle before leaving the demo.
 
 ## The incident
 
@@ -227,8 +226,10 @@ whether the evidence suffices, which data it may see and who may approve a chang
 *After the existing lookup settles the case, the earlier release is superseded and both approvals stop counting.*
 
 The demo never books a seat or sends a refund. Roles are simulated with a picker; they are not production identity.
-The hosted demo keeps each browser session on one function instance's temporary storage. It is not durable or shared
-between instances, so a hosted workbench session can be lost partway through.
+The hosted workbench uses a private Vercel Blob store linked to the project through the server-only
+`BLOB_READ_WRITE_TOKEN`. Each request works on a temporary SQLite copy. A changed workspace is saved before
+the response is returned. Concurrent edits can require a refresh. The demo requests a one-day expiry on
+writes and limits each unpacked snapshot to 8 MiB. For longer investigations, use the local launcher.
 
 <details>
 <summary>Repair comparison screen</summary>
@@ -366,8 +367,8 @@ retries. A paid team plan would follow only if those measurements justify it. No
 - A verdict holds only for the modelled situations, lookups and candidates. If engineers miss a situation, the finding
   can change.
 - The withdrawal depends on AS-5, a current partner view with results no older than 120 seconds.
-- Hosted workbench sessions live on one function instance's temporary storage. They do not persist, and a request
-  routed to another instance loses the session. The walkthrough and the public verdict routes do not depend on it.
+- Sessions are temporary and tied to the browser cookie. Switching domains or clearing cookies starts a separate
+  workspace. A storage failure can interrupt the workbench. The public verdict routes remain independent.
 - The approach has not been validated independently in the field.
 
 ## Acknowledgements and licences

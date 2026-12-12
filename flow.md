@@ -10,7 +10,7 @@ How the system works. The deployment and refund entries below cover the candidat
 | Offline replay CLI | `python -m missingapi.replay verify|repairs|bundle|check …` | `missingapi/replay.py::main` |
 | Independent evaluator | `python e2e/evaluate_independent.py …` | `e2e/evaluate_independent.py` |
 | Web build | `cd web; npm run build` (`tsc -b && vite build`) → `web/dist` | `web/src/main.tsx` |
-| Hosted demo | https://missingapi.mpst.me (canonical; the original Vercel address still serves the same deployment) | `vercel.json` builds and rewrites paths. `api/index.py` runs the Python entry point with per-browser temporary state. |
+| Hosted demo | https://missingapi.mpst.me (canonical; the original Vercel address still serves the same deployment) | `vercel.json` builds and rewrites paths. `api/index.py` runs the Python entry point with private per-browser Blob snapshots. Public verdicts bypass storage. |
 
 Configuration (`.env.example`, placeholders only): `GEMINI_API_KEY` (optional, live mode), `MISSINGAPI_MODEL` (optional),
 `MISSINGAPI_HOME` (state directory, default `var`). The key value is never stored in the repo.

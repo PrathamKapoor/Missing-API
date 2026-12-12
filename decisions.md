@@ -576,3 +576,7 @@ The walkthrough said each result "must be at most 120 seconds old", while its st
 
 ## D-069 — README rebuilt for first-time judges
 The README leads with the question and the airline result, then the walkthrough with its exact button labels, the six investigation stages, safeguards, architecture, failure handling, local setup and reproduction. Counts come from one clean clone at 86fe674; earlier totals are labelled with their own commits. The shields badges with stale totals were removed. Screenshots were recaptured from the production build at 2× (1440px, plus one 390px view) and the four old images deleted. Headings "System architecture", "Run it locally" and "Reproduce the reported results" are kept because the deck links to their anchors.
+
+## D-070 — Share temporary workbench state across Vercel instances
+
+Keep local SQLite semantics and store a private compressed snapshot per browser in Vercel Blob. Never send a success response for a changed workspace before saving it. If the delivery ETag differs from the API version, retry once only after reading the API version and comparing the stored bytes with the original. Reject conflicting writes. Public checks need no cookie or storage. This is a bounded synthetic demo, with extra network latency and no promise of permanent retention.
