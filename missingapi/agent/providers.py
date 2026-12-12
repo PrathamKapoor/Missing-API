@@ -136,6 +136,40 @@ class SimulatedProvider:
         return None
 
 
+# Measured in compact UTF-8 JSON bytes before transport, not model tokens.
+CONTEXT_BYTES = 65536
+
+
+def bounded_turn(request, limit=CONTEXT_BYTES):
+    """Keep complete call/response pairs. Never trim policy or human decisions."""
+    def size(payload):
+        return len(json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode())
+
+    before = size(request)
+    contents = request["contents"]
+    pairs = list(zip(contents[1::2], contents[2::2], strict=True))
+    omitted = {}
+    result = request
+    after = before
+    for index, (model, _) in enumerate(pairs[:-2]):
+        if after <= limit:
+            break
+        name = model["parts"][-1]["functionCall"]["name"]
+        if name not in {"inspect_inventory", "read_policy", "list_candidate_catalog", "run_checker"}:
+            continue
+        omitted[index] = name
+        first = {"role": "user", "parts": [*contents[0]["parts"], {"text":
+            "Older tool exchanges omitted for size: " + ", ".join(omitted.values()) +
+            ". Use current evidence. Recheck any missing result before proposing changes."}]}
+        result = {**request, "contents": [first, *(part for i, pair in enumerate(pairs)
+                                                 if i not in omitted for part in pair)]}
+        after = size(result)
+    if after > limit:
+        raise ProviderError(f"Required investigation context exceeds {limit} bytes. Narrow the case for review.")
+    return result, {"before_bytes": before, "after_bytes": after, "limit_bytes": limit,
+                    "omitted_pairs": len(omitted)}
+
+
 class GeminiProvider:
     def __init__(self, key, model, on_attempt=None):
         self.key = key
@@ -224,10 +258,11 @@ class GeminiProvider:
                 {"role": "model", "parts": [*parts, model_part]},
                 {"role": "user", "parts": [{"functionResponse": function_response}]},
             ])
-        page = self.generate({
+        request, self.context_stats = bounded_turn({
             "systemInstruction": {"parts": [{"text": INSTRUCTION}]},
             "contents": contents, "tools": [{"functionDeclarations": tools}],
         })
+        page = self.generate(request)
         self.last_text = ""
         for candidate in page.get("candidates", []):
             parts = candidate.get("content", {}).get("parts", [])
