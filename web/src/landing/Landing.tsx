@@ -10,6 +10,7 @@ import './landing.css';
 import './story.css';
 import './nav-morph.css';
 import './type.css';
+import './hero.css';
 
 export default function Landing() {
   // In-page links should move keyboard focus along with the scroll position.

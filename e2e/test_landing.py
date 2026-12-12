@@ -16,12 +16,15 @@ def test_hero_first_paint(browser: Browser) -> None:
         expect(page.locator("h1")).to_have_text("Could the agent have known?")
 
         hero = page.locator("section.ma-hero")
-        cta = hero.get_by_role("link", name="Open the workbench")
-        expect(cta).to_have_attribute("href", "/workbench")
-        expect(hero.get_by_role("link", name="See an example")).to_have_attribute("href", "#example")
-        expect(hero.get_by_role("link", name="Try the interactive walkthrough")).to_have_attribute("href", "/judge")
-        expect(hero.get_by_text("checks whether an AI agent had the information it needed")).to_be_visible()
+        # one dominant action into the walkthrough, a quiet link into the workbench, and the mode disclosure
+        cta = hero.get_by_role("link", name="Try the walkthrough")
+        expect(cta).to_have_attribute("href", "/judge")
+        expect(hero.get_by_role("link", name="Open workbench")).to_have_attribute("href", "/workbench")
+        expect(hero.get_by_role("link")).to_have_count(2)
+        expect(hero.get_by_text("what your AI could see, what it missed, and which check would have changed the decision")).to_be_visible()
         expect(hero.get_by_text("Recorded mode by default · no API key")).to_be_visible()
+        # the example stays one step away, from the navigation
+        expect(page.get_by_role("navigation", name="Main").get_by_role("link", name="Example")).to_have_attribute("href", "#example")
 
         # Nothing drawn over the hero (the ribbon canvas included) may take the button's clicks.
         on_top = cta.evaluate(
@@ -29,7 +32,7 @@ def test_hero_first_paint(browser: Browser) -> None:
                 const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
                 return el === hit || el.contains(hit); }"""
         )
-        assert on_top, "The workbench button is covered at its centre"
+        assert on_top, "The walkthrough button is covered at its centre"
     finally:
         context.close()
 
@@ -47,10 +50,10 @@ def test_hero_is_full_bleed_with_the_cta_on_first_paint(browser: Browser) -> Non
             # The ribbon artwork spans the viewport, and its drawing buffer matches its rendered size.
             assert box["left"] == 0 and box["right"] == width, f"{width}px: canvas spans {box['left']}..{box['right']}"
             assert box["w"] == round(box["cssW"] * box["dpr"]), f"{width}px: backing {box['w']} for {box['cssW']} CSS px"
-            cta = page.locator("section.ma-hero").get_by_role("link", name="Open the workbench")
+            cta = page.locator("section.ma-hero").get_by_role("link", name="Try the walkthrough")
             expect(cta).to_be_visible()
             bottom = cta.evaluate("el => el.getBoundingClientRect().bottom")
-            assert bottom <= height, f"{width}x{height}: the workbench button ends at {bottom}px, below the first screen"
+            assert bottom <= height, f"{width}x{height}: the walkthrough button ends at {bottom}px, below the first screen"
         finally:
             context.close()
 
@@ -83,7 +86,7 @@ def test_example_link_moves_scroll_and_focus(browser: Browser) -> None:
     page = context.new_page()
     try:
         page.goto(f"{BASE_URL}/", wait_until="networkidle")
-        page.locator("section.ma-hero").get_by_role("link", name="See an example").click()
+        page.get_by_role("navigation", name="Main").get_by_role("link", name="Example").click()
         expect(page).to_have_url(re.compile(r"#example$"))
         expect(page.locator("#example")).to_be_in_viewport()
         expect(page.locator("#example")).to_be_focused()
@@ -249,7 +252,7 @@ def test_no_console_errors_and_back_navigation(browser: Browser) -> None:
     try:
         page.goto(f"{BASE_URL}/", wait_until="networkidle")
         page.wait_for_timeout(1000)
-        page.locator("section.ma-hero").get_by_role("link", name="Open the workbench").click()
+        page.locator("section.ma-hero").get_by_role("link", name="Open workbench").click()
         expect(page).to_have_url(re.compile(r"/workbench$"), timeout=2000)
 
         page.go_back(wait_until="networkidle")
@@ -343,3 +346,30 @@ def test_mobile_menu_carries_the_faq_and_walkthrough(browser: Browser) -> None:
         expect(page.locator("#faq")).to_be_in_viewport()
     finally:
         context.close()
+
+
+HERO_RED_CENTRE = """c => { const x = c.getContext('2d'); const d = x.getImageData(0, 0, c.width, c.height).data;
+    let sx = 0, sw = 0;
+    for (let y = 0; y < c.height; y += 3) for (let i = 0; i < c.width; i += 3) { const r = d[(y * c.width + i) * 4]; if (r > 40) { sx += i * r; sw += r; } }
+    const k = c.width / c.getBoundingClientRect().width;
+    const h = document.querySelector('.ma-hero h1').getBoundingClientRect();
+    return { red: sw ? sx / sw / k : -1, title: (h.left + h.right) / 2 }; }"""
+
+
+def test_hero_artwork_is_centred_on_the_headline(browser: Browser) -> None:
+    for width, height in ((1440, 900), (1920, 1080), (390, 844)):
+        context = browser.new_context(viewport={"width": width, "height": height})
+        page = context.new_page()
+        try:
+            page.goto(f"{BASE_URL}/", wait_until="networkidle")
+            page.evaluate("document.fonts.ready")
+            canvas = page.locator("section.ma-hero canvas")
+            for _ in range(3):
+                page.wait_for_timeout(700)
+                m = canvas.evaluate(HERO_RED_CENTRE)
+                assert m["red"] >= 0, f"{width}px: no red artwork drawn"
+                off = abs(m["red"] - m["title"]) / width
+                assert off <= 0.03, f"{width}px: red centre {m['red']:.0f} vs title centre {m['title']:.0f} ({off:.1%} of the width)"
+        finally:
+            context.close()
+
