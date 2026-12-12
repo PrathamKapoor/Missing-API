@@ -311,6 +311,8 @@ def investigate(store, audit_id, token, choose_route, recordings, *, record=Fals
             run = data["run"]
             if digest([audit.bundle_digest, run]) != turn_input:
                 continue
+            if stats := getattr(provider, "context_stats", None):
+                audit.log("provider:context", "Measured investigator request before generation.", **stats)
             if call is None:
                 run["finished"] = True
             else:

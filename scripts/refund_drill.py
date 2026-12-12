@@ -52,6 +52,7 @@ def run(client, mode):
             "expected": expected,
             "seconds": round(monotonic() - started, 3),
             "tool_calls": [event for event in audit["timeline"] if event["kind"].startswith("tool:")],
+            "context_sizes": [e for e in audit["timeline"] if e["kind"] == "provider:context"],
             "report": report,
         })
         if audit["mode"] != mode or finding.get("verdict") != expected or audit["run"]["status"] == "failed":
