@@ -18,7 +18,7 @@ from ..agent.loop import TERMINAL, run_worker
 from ..agent.providers import DEFAULT_MODEL, RECORDINGS, ModelProbe, select_route
 from ..contract import SCHEMA_VERSION, Assumption, OperationMode, RepairReport, Role
 from ..store import Store, now
-from . import judge
+from . import judge, refund
 from .audit import ApprovalRefused, Audit, ProposalRefused, load_model, new_audit, require_revision
 from .report import report_for
 from .views import AuditView, FindingView, Receipt, Rehearsal, SupersededReceipt
@@ -175,6 +175,11 @@ def create_app(home=None, *, live_enabled=False, record_live=False, recordings=R
     def judge_check(lookup: judge.LookupState = Query(default="none")):
         """Public and read-only: the synthetic last-seat case checked by the real verifier on every request."""
         return judge.check(lookup)
+
+    @app.get("/api/judge/refund")
+    def refund_check(evidence: refund.RefundEvidence = Query(default="hidden")):
+        """Run the public refund case against the verifier without creating an audit."""
+        return refund.check(evidence)
 
     @app.get("/api/fixtures")
     def list_fixtures(principal: Principal):
