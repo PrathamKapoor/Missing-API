@@ -156,6 +156,55 @@ def test_results_strip_selects_a_result(browser: Browser) -> None:
         context.close()
 
 
+
+def test_results_strip_stays_legible_centred_and_keyboard_operable(browser: Browser) -> None:
+    for width, height in ((1440, 900), (2560, 1440), (390, 844)):
+        context = browser.new_context(viewport={"width": width, "height": height})
+        page = context.new_page()
+        try:
+            page.goto(f"{BASE_URL}/", wait_until="networkidle")
+            page.evaluate("document.fonts.ready")
+            section = page.locator("#verdicts")
+            section.scroll_into_view_if_needed()
+            # the subtitle shares the title's centre
+            centres = section.evaluate(
+                """s => [s.querySelector('h2'), s.querySelector('.ma-heading p')].map(e => { const r = e.getBoundingClientRect(); return (r.left + r.right) / 2; })"""
+            )
+            assert abs(centres[0] - centres[1]) <= 2, f"{width}px: title centre {centres[0]:.0f}, subtitle centre {centres[1]:.0f}"
+            # neighbouring results are not faded away: any edge fade stays within 64px of the strip's sides
+            fade = section.locator(".ma-people").evaluate(
+                """el => { const m = getComputedStyle(el).maskImage || getComputedStyle(el).webkitMaskImage || 'none';
+                    if (m === 'none') return 0; const px = [...m.matchAll(/(\\d+(?:\\.\\d+)?)(px|%)/g)].map(x => x[2] === '%' ? +x[1] / 100 * el.clientWidth : +x[1]);
+                    return Math.max(0, ...px.filter(v => v < el.clientWidth / 2)); }"""
+            )
+            assert fade <= 64, f"{width}px: the strip fades {fade:.0f}px in from each side"
+            # every visible card's secondary line keeps body-text contrast against the dark card
+            low = section.evaluate(
+                """s => { const lum = c => { const f = v => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(c[0]) + 0.7152 * f(c[1]) + 0.0722 * f(c[2]); };
+                    const out = [];
+                    for (const c of s.querySelectorAll('.ma-person')) { const r = c.getBoundingClientRect(); if (r.right < 64 || r.left > innerWidth - 64) continue;
+                      for (const el of c.querySelectorAll('.ma-person__role, .ma-person__handle')) { const fg = getComputedStyle(el).color.match(/[\\d.]+/g).map(Number);
+                        const cr = (lum(fg) + 0.05) / (lum([14, 15, 17]) + 0.05); if (cr < 4.5 || +getComputedStyle(c).opacity < 1) out.push(el.textContent + ' ' + cr.toFixed(2)); } }
+                    return out; }"""
+            )
+            assert not low, f"{width}px: low-contrast or dimmed cards: {low}"
+            # keyboard selection centres the chosen result in the strip
+            cards = section.locator(".ma-people__track .ma-person[tabindex='0']")
+            pressed = [cards.nth(k).get_attribute("aria-pressed") for k in range(cards.count())]
+            target = cards.nth((pressed.index("true") + 2) % cards.count())
+            target.focus()
+            page.keyboard.press("Enter")
+            expect(target).to_have_attribute("aria-pressed", "true")
+            page.wait_for_timeout(900)
+            off = target.evaluate(
+                "el => { const r = el.getBoundingClientRect(), v = el.closest('.ma-people').getBoundingClientRect(); return (r.left + r.right) / 2 - (v.left + v.right) / 2; }"
+            )
+            # offsetLeft and offsetWidth are whole pixels, so allow a few pixels of rounding
+            assert abs(off) <= 4, f"{width}px: the selected result sits {off:.0f}px off the strip's centre"
+        finally:
+            context.close()
+
+
 def test_copy_replay_command(browser: Browser) -> None:
     context = browser.new_context(viewport={"width": 1440, "height": 900})
     context.grant_permissions(["clipboard-read", "clipboard-write"], origin=BASE_URL)

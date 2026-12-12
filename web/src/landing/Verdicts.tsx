@@ -38,7 +38,8 @@ export function Verdicts() {
         <h2>Every result has a name.</h2>
         <p>What the checker, the search and replay report.</p>
       </div>
-      <div className="ma-people" ref={viewport}>
+      {/* Older engines without overflow: clip still scroll a clipped box on focus; undo that so the transform alone positions the strip. */}
+      <div className="ma-people" ref={viewport} onScroll={(e) => e.currentTarget.scrollTo({ left: 0 })}>
         <div
           className="ma-people__track"
           style={{ transform: `translateX(${x}px)`, transition: animate ? undefined : "none" }}
