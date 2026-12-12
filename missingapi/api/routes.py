@@ -114,7 +114,9 @@ def valid_audits(documents, store, actor):
             continue
 
 
-def create_app(home=None, *, live_enabled=False, record_live=False, recordings=RECORDINGS, web_dist=None, inline_worker=False):
+def create_app(home=None, *, live_enabled=False, record_live=False, recordings=RECORDINGS, web_dist=None, inline_worker=False, offline_only=False):
+    if offline_only and live_enabled:
+        raise ValueError("Offline mode cannot enable a live model.")
     root = Path(home if home is not None else os.environ.get("MISSINGAPI_HOME", "var"))
     store = Store(root)
     probe = ModelProbe()
@@ -168,6 +170,8 @@ def create_app(home=None, *, live_enabled=False, record_live=False, recordings=R
 
     @app.get("/api/health")
     def health(mode: OperationMode | None = Query(default=None)):
+        if offline_only and mode == "live":
+            raise HTTPException(403, "Live models are disabled on the public demo.")
         return {"ok": True, "schema_version": SCHEMA_VERSION,
                 "routes": {"investigator": asdict(route(requested=mode)), "trueforge": trueforge.health()}}
 
@@ -253,6 +257,8 @@ def create_app(home=None, *, live_enabled=False, record_live=False, recordings=R
 
     @app.post("/api/audits/{audit_id}/investigate", response_model=AuditView, status_code=202)
     def investigate(audit_id: str, principal: Principal, body: Investigation | None = None):
+        if offline_only and body and body.mode == "live":
+            raise HTTPException(403, "Live models are disabled on the public demo.")
         principal.require("investigator")
         with audit_for(audit_id, principal) as (audit, _):
             if (audit.data.get("run_control") or {}).get("status") == "running":

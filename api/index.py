@@ -18,7 +18,7 @@ SESSION_ROOT = Path("/tmp/missingapi-demo")
 @lru_cache(maxsize=64)
 def session_app(session):
     # Ephemeral by design. Each function instance has its own temporary disk.
-    child = create_app(home=SESSION_ROOT / session, inline_worker=True)
+    child = create_app(home=SESSION_ROOT / session, inline_worker=True, offline_only=True)
     with child.state.store.transaction() as conn:
         empty = not child.state.store.list(conn)
     if empty:
