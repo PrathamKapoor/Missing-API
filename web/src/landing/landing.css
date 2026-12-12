@@ -2575,17 +2575,19 @@ html[data-view='landing'] body {
 }
 
 /* Verdict strip: click-driven looping carousel. Every visible card stays legible on its own dark plate; the
-   selected result is lit with a warmer border, glow and weight instead of dimming the others. Only the last
-   48px at each edge fade, so cards entering the viewport do not cut off hard. The strip clips rather than
+   selected result is lit with a warmer border, glow and weight instead of dimming the others. Only a narrow
+   band at each edge fades (9% of the width, 48px to 160px), enough to soften the cut through the outermost
+   cards while the selected card and its neighbours stay fully opaque. The strip clips rather than
    scrolls: focusing a card from the keyboard would otherwise scroll it on top of the transform. */
 .ma-people {
+  --strip-fade: clamp(48px, 9vw, 160px);
   display: block;
   overflow: hidden;
   overflow: clip;
   margin-top: 0;
   padding: 48px 0 56px;
-  -webkit-mask-image: linear-gradient(90deg, transparent, #000 48px, #000 calc(100% - 48px), transparent);
-  mask-image: linear-gradient(90deg, transparent, #000 48px, #000 calc(100% - 48px), transparent);
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 var(--strip-fade), #000 calc(100% - var(--strip-fade)), transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 var(--strip-fade), #000 calc(100% - var(--strip-fade)), transparent);
 }
 .ma-people__track {
   display: flex;
@@ -2664,7 +2666,14 @@ html[data-view='landing'] body {
   margin-top: 0;
   padding-top: 56px;
 }
-/* The closing mark follows the last word instead of sitting under the second line. */
+/* Quote marks: readable grey, the opening mark on the first line, the closing mark after the last word. */
+.ma-testimonial__quote::before,
+.ma-testimonial__quote::after {
+  color: var(--ma-grey-1);
+}
+.ma-testimonial__quote::before {
+  top: -8px;
+}
 .ma-testimonial__quote::after {
   position: static;
   display: inline-block;
