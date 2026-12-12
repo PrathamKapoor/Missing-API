@@ -1,0 +1,17 @@
+{
+  "framework": null,
+  "installCommand": "npm ci --prefix web",
+  "buildCommand": "npm run build --prefix web",
+  "outputDirectory": "web/dist",
+  "functions": {
+    "api/index.py": {
+      "includeFiles": "{missingapi,fixtures,recordings}/**/*",
+      "maxDuration": 60
+    }
+  },
+  "rewrites": [
+    { "source": "/api/:path*", "destination": "/api/index?_route=:path*" },
+    { "source": "/workbench/:path*", "destination": "/index.html" },
+    { "source": "/judge", "destination": "/index.html" }
+  ]
+}

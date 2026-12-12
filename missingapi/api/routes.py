@@ -114,7 +114,7 @@ def valid_audits(documents, store, actor):
             continue
 
 
-def create_app(home=None, *, live_enabled=False, record_live=False, recordings=RECORDINGS, web_dist=None):
+def create_app(home=None, *, live_enabled=False, record_live=False, recordings=RECORDINGS, web_dist=None, inline_worker=False):
     root = Path(home if home is not None else os.environ.get("MISSINGAPI_HOME", "var"))
     store = Store(root)
     probe = ModelProbe()
@@ -275,8 +275,13 @@ def create_app(home=None, *, live_enabled=False, record_live=False, recordings=R
                 model = (os.environ.get("MISSINGAPI_MODEL") or DEFAULT_MODEL).removeprefix("models/")
                 data.update(mode="live", mode_model=model, mode_detail="Checking the live Gemini route.")
             view = audit.view(principal.reviewer)
-        Thread(target=run_worker, args=(store, audit_id, token, route, recordings),
-               kwargs={"record": record_live}, name=f"audit-{audit_id}", daemon=True).start()
+        worker_args = (store, audit_id, token, route, recordings)
+        if inline_worker:
+            # A serverless invocation can freeze once it sends its response.
+            run_worker(*worker_args, record=record_live)
+        else:
+            Thread(target=run_worker, args=worker_args, kwargs={"record": record_live},
+                   name=f"audit-{audit_id}", daemon=True).start()
         return view
 
     @app.post("/api/audits/{audit_id}/clarifications/{cid}/answer", response_model=AuditView)
