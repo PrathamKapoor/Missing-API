@@ -160,6 +160,8 @@ See the [build evidence](docs/design/remediation-evidence.md) for the rollout st
 
 ## Reproduce the reported results
 
+See the [latest candidate checks](docs/design/remediation-evidence.md#follow-up-verification) for the 92 unit and service tests, 33 browser and API checks, CSV case import and optional Gemini comparisons.
+
 The Linux candidate at `c51afa7` passed 79 unit and service tests, 33 browser and API tests, and all three
 public controls. The build passed and lint reported zero errors and 25 existing warnings. The documented Unix launcher
 installed and started the app from a clean checkout. See the [build evidence](docs/design/remediation-evidence.md).

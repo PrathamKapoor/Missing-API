@@ -48,3 +48,47 @@ Linux with Python 3.12.16, Node 24.24.0 and Chromium 158.0.8127.0. Build revisio
 
 Public production serves the GitHub revision without this candidate. At the check, the homepage returned 200 and the
 workbench, judge and health routes returned 404. The candidate was kept local.
+
+## Follow-up verification
+
+At e1957ad, 92 unit and service tests passed with one Starlette test-client deprecation warning. The unchanged web build passed with 25 lint warnings. The runtime at 71509ac passed 33 Chromium/API tests with no skips after clearing an incompatible SOCKS proxy from the test environment. Subsequent changes add offline utilities, tests and documentation. The three published controls still matched. The local HTTP smoke test passed all ten checks. The paired runner at 7e339ab passed its scripted lane and correctly reported a failed live lane without credentials.
+
+Run from the repository root with the project virtual environment active. Use new output filenames.
+
+```sh
+python scripts/check_deployment.py http://127.0.0.1:8000
+python -m missingapi.import_case examples/release/policy.json examples/release/situations.csv release.json
+python -m missingapi.replay verify release.json --scope dashboard,same_build
+python -m missingapi.replay verify release.json --scope dashboard,same_build --unavailable same_build
+python -m missingapi.compare --output controls.json
+```
+
+The CSV header lists id, label, valid_actions and then lookup and candidate IDs in policy order. Use exact text values, pipe-separated permitted actions, or a dash for no valid action. Keep the inputs synthetic. The example starts with a gap, adding the build comparison resolves it, and loss of that comparison yields Unknown. An explicit scope outside current inventory is a reviewer scenario.
+
+Nine predefined checks span airline, refund and software release with a missing, available or unavailable lookup. The verifier matched 9/9 with zero false sufficiency results among six non-sufficient cases and three correct holds. The examples are authored controls. They do not measure real incident performance.
+
+### Optional live evaluation
+
+Use only an authorized local Gemini account with quota. Set GEMINI_API_KEY in the shell and launch the local service with --live. These commands send synthetic data to Gemini and may incur charges. Keep raw runs outside the repository.
+
+```sh
+python -m missingapi.compare --live --output direct.json
+python scripts/compare_recovery.py --live --output recovery.json
+```
+
+The first sends nine projected reviewer tables with valid actions and visible observations. It measures a classification task. The second runs the same outage twice in separate audits. Compare pause, same-run recovery, tool order, measured context size and latency. Phase tool lists are cumulative. Do not pool these tasks into one accuracy claim. A missing key, failed run or missing lane cannot prove AI value.
+
+### Four design patterns to show
+
+| Pattern | Demonstration | Failure without it |
+|---|---|---|
+| Human approval | Rehearse, attempt premature release, obtain both current approvals, then release the synthetic receipt | Unreviewed changes could be published |
+| Tool use | Compare the current and stale airline lookup | Guessing hides a dependency on freshness |
+| Context management | Run tests/agent/test_context.py and inspect live provider:context events | Long histories can exceed the request limit or lose a decision |
+| Long-running execution | Restore the refund ledger and check the same start time | Restarting loses investigation continuity |
+
+### Test with people
+
+Start three first-time reviewers separately at the walkthrough. Give no hints. Start timing when the page opens. Ask what was missing, which action they recommend, whether an integration is needed and what could reverse the recommendation. Record anonymous answers verbatim, wrong turns, help and elapsed seconds. Score against the current interline lookup, reuse after authorization, no new feed while current and a stale lookup reopening the gap. Report each time and the median, plus how many answered all four unaided in under 120 seconds. Record a person performing the approval separately with consent.
+
+For a pilot, ask an incident lead to independently label prior cases before reviewing outputs. Compare time to decision, unsafe green lights and unnecessary integrations per reviewed case. Estimate value from observed time saved times loaded labor cost plus confirmed avoided implementation costs less operating costs. Avoid double counting and leave savings unclaimed until measured.

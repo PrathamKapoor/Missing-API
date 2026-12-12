@@ -201,3 +201,10 @@ All phases ran on 2026-12-11 and 2026-12-12. The decision numbers refer to `deci
 | Navigation | Six nav links plus Walkthrough; footer and menu links | web/src/landing/SiteNav.tsx, Sections.tsx, story.css | bae617c | D-051 |
 | Tests | Homepage example, FAQ deep link, accordion, links | e2e/test_landing.py | 70ebba8 | D-048 to D-051 |
 | Docs | decisions.md, flow.md and handoff.md, rebuilt to cover the whole project | decisions.md, flow.md, handoff.md | d665a17, 830dfa8, 87dae4a | D-052 |
+
+## Candidate verification paths after 317be17
+
+- Hosted demo → session adapter → offline-only API. Explicit live requests stop before probing a provider. Local development can run live trials.
+- Live investigator → role-filtered context → complete tool exchanges → byte budget → model → evidence timeline. The original history stays in the audit.
+- Reviewed JSON policy + CSV situations → offline importer → validated synthetic model → existing verifier. This path never changes the published fixture inventory.
+- Nine reviewer controls → optional direct model comparison. Separately, two fresh refund audits → outage → pause → recovery. See [evidence and reproduction](docs/design/remediation-evidence.md).

@@ -527,3 +527,15 @@ Its entries are kept here as D-039 to D-051.
 - The documented `./scripts/run.sh` command requires Git to mark the launcher as executable in fresh checkouts.
 - The change restores that mode. A clean Linux checkout installed the dependencies, built the frontend and served all three pages.
 - Implementation: c51afa7.
+
+## D-056 — Keep hosted model spending disabled
+The hosted adapter refuses explicit live probes and live investigation requests. The public role picker simulates actors and is unsuitable for identity verification. No real credentials or customer records belong in this demo.
+
+## D-057 — Bound history without changing the audit
+Measure compact UTF-8 JSON before provider generation options. Cap it at 65,536 bytes. Omit older read-only exchanges in whole pairs with an explicit notice. Keep the latest two exchanges, contract, human answers and consequential operations. Refuse oversized required context. This is a request size limit, not token accounting.
+
+## D-058 — Keep spreadsheet imports offline
+Accept reviewed synthetic cases in a strict text CSV alongside an explicit JSON policy. The author supplies valid actions for each situation. A consistent model can still encode a mistaken policy. Keep new cases outside the public demo by default.
+
+## D-059 — Separate decision-table accuracy from investigation performance
+Reviewers can inspect synthetic valid-action sets. Runtime investigators cannot. Compare a direct reviewer with the verifier on fixed tables separately from scripted versus live tool selection on an outage. Count malformed answers and provider failures. Never infer agent superiority from checker results.

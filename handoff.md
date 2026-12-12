@@ -2,6 +2,8 @@
 
 ## Current release candidate
 
+Latest local follow-up through 7e339ab supersedes historical deployment and test notes below. Use the [evidence and commands](docs/design/remediation-evidence.md#follow-up-verification). New work covers offline hosted enforcement, context limits and telemetry, read-only deployment checks, CSV import, the release case and two separate evaluation protocols. 92 unit/service and 33 browser/API checks passed in their respective runs. No frontend changes. Still open: hosted rollout and route checks, fresh live trials, human video and timed reviews. Preserve the UI until owner validation and keep publishing separate.
+
 - The branch `build/ui-unchanged` starts at published documentation commit `317be17`. The sections below preserve the original project history.
 - The candidate adds repository-owned Vercel routing and the Python adapter, the refund verifier endpoint, the hold-and-escalate report, and an evidence runner. The published frontend is the review baseline. The earlier refund homepage wiring is preserved in the separate local draft at `e617896`.
 - See [build evidence](docs/design/remediation-evidence.md) for verified results and outstanding submission evidence. The build remains local pending owner review. The clean Linux launch, 79 unit and service tests, 33 browser and API tests, three public controls and offline bundle verification passed.
