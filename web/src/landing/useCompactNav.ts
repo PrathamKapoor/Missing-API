@@ -44,6 +44,7 @@ export function useCompactNav(bar: RefObject<HTMLElement | null>) {
     const midway = morph.current ? el.getBoundingClientRect().width : null;
     morph.current?.cancel();
     morph.current = null;
+    el.classList.remove("is-morphing");
     el.style.removeProperty("width");
     el.classList.add("is-measuring");
     const to = el.getBoundingClientRect().width;
@@ -63,9 +64,11 @@ export function useCompactNav(bar: RefObject<HTMLElement | null>) {
       fill: "forwards",
     });
     morph.current = animation;
+    el.classList.add("is-morphing");
     animation.onfinish = () => {
       if (morph.current !== animation) return;
       morph.current = null;
+      el.classList.remove("is-morphing");
       el.style.removeProperty("width");
       animation.cancel();
     };

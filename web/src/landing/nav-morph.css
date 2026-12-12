@@ -7,7 +7,6 @@
     0.9795, 0.983, 0.9859, 0.9883, 0.9903, 0.992, 0.9934, 0.9945, 0.9955, 0.9962, 0.9969, 0.9974, 0.9979,
     0.9982, 0.9985, 0.9988, 1);
   width: 100%;
-  overflow: hidden;
   transition:
     height 760ms var(--ma-nav-spring),
     padding 760ms var(--ma-nav-spring),
@@ -57,6 +56,11 @@
 }
 .ma-nav__right .ma-btn-light:active {
   transform: scale(0.95);
+}
+
+/* Clip spill only while the width morphs, so the More panel can drop below the bar. */
+.ma-nav__bar.is-morphing {
+  overflow: hidden;
 }
 
 /* Measuring both states for the width animation must not start transitions. */

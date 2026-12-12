@@ -373,3 +373,32 @@ def test_hero_artwork_is_centred_on_the_headline(browser: Browser) -> None:
         finally:
             context.close()
 
+
+
+def test_more_menu_reaches_the_remaining_sections_by_keyboard(browser: Browser) -> None:
+    context = browser.new_context(viewport={"width": 1440, "height": 900})
+    page = context.new_page()
+    try:
+        page.goto(f"{BASE_URL}/", wait_until="networkidle")
+        nav = page.get_by_role("navigation", name="Main")
+        more = nav.get_by_role("button", name="More")
+        expect(more).to_have_attribute("aria-expanded", "false")
+        more.focus()
+        page.keyboard.press("Enter")
+        expect(more).to_have_attribute("aria-expanded", "true")
+        panel = page.locator("#ma-more-menu")
+        expect(panel.get_by_role("link", name="Replay")).to_have_attribute("href", "#replay")
+        expect(panel.get_by_role("link", name="GitHub")).to_be_visible()
+        page.keyboard.press("Tab")
+        expect(panel.get_by_role("link", name="Airline case")).to_be_focused()
+        page.keyboard.press("Escape")
+        expect(more).to_have_attribute("aria-expanded", "false")
+        expect(more).to_be_focused()
+        page.keyboard.press("Enter")
+        page.keyboard.press("Tab")
+        page.keyboard.press("Enter")
+        expect(page).to_have_url(re.compile(r"#case$"))
+        expect(page.locator("#case")).to_be_in_viewport()
+        expect(panel).to_be_hidden()
+    finally:
+        context.close()
