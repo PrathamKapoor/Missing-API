@@ -156,6 +156,8 @@
   line-height: var(--t-lead-lh);
   color: var(--ma-grey-1);
 }
+/* Paragraphs carry a reading measure, so a centred subtitle must also centre its box under the title. */
+.ma-landing .ma-heading--center p { margin-inline: auto; }
 .ma-landing :is(.ma-ext__head, .ma-values__text) .ma-heading h2 {
   font-size: var(--t-sub);
   line-height: var(--t-sub-lh);
