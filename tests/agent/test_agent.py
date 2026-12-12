@@ -180,6 +180,12 @@ def test_gemini_model_discovery_and_tool_turn_use_offline_transport(app_args, mo
     assert len(prompts) == 3
     assert prompts[2]["contents"][-2]["parts"][-1]["thoughtSignature"] == "test-signature"
     assert prompts[2]["contents"][-1]["parts"][0]["functionResponse"]["id"] == "call-a"
+    context_events = [entry["detail"] for entry in result["timeline"] if entry["kind"] == "provider:context"]
+    sizes = [len(json.dumps(body, ensure_ascii=False, separators=(",", ":")).encode())
+             for body in prompts[1:]]
+    assert context_events == [
+        {"before_bytes": size, "after_bytes": size, "limit_bytes": 65536, "omitted_pairs": 0} for size in sizes
+    ]
     recorded = json.loads((root / "recordings" / "airline-last-seat.json").read_text())
     assert recorded["turns"][0]["name"] == "inspect_inventory"
     assert recorded["turns"][0]["text"] == "I will inspect the inventory."
@@ -190,6 +196,28 @@ def test_gemini_model_discovery_and_tool_turn_use_offline_transport(app_args, mo
     assert recorded["final_text"] == "Done."
     assert "offline-test-key" not in json.dumps(result)
     assert "offline-test-key" not in json.dumps(prompts)
+
+
+def test_context_overflow_fails_run_without_generating(app_args, monkeypatch):
+    from missingapi.agent.providers import GeminiProvider, SimulatedProvider
+
+    create_app, root = app_args
+    provider = GeminiProvider("fake", "test")
+    sent = []
+    monkeypatch.setattr(provider, "generate", lambda request: sent.append(request) or {})
+
+    def overflow(_, context, history, tools):
+        return provider.turn({**context, "large_policy": "x" * 70000}, history, tools)
+
+    monkeypatch.setattr(SimulatedProvider, "turn", overflow)
+    client = TestClient(create_app(root))
+    url, _ = new_audit(client)
+    result = investigate(client, url)
+    assert sent == []
+    assert result["run"]["status"] == "failed"
+    assert result["run"]["error"] == "Required investigation context exceeds 65536 bytes. Narrow the case for review."
+    assert result["timeline"][-1]["kind"] == "investigation_failed"
+
 
 def test_investigation_returns_accepted_and_deduplicates_inflight_posts(app_args, monkeypatch):
     from missingapi.agent.providers import SimulatedProvider

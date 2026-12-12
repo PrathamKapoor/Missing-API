@@ -1,8 +1,76 @@
 from copy import deepcopy
+import json
 
 import pytest
 
-from missingapi.agent.providers import Call, GeminiProvider, ProviderError
+from missingapi.agent.providers import Call, GeminiProvider, ProviderError, bounded_turn
+
+
+def test_wire_budget_includes_generation_config(monkeypatch):
+    provider = GeminiProvider("fake", "test")
+    sent = []
+    monkeypatch.setattr(provider, "_request", lambda *args, **kwargs: sent.append(kwargs["json"]) or {})
+    provider.turn({"policy": "keep"}, [], [])
+    base_size = len(json.dumps(sent.pop(), ensure_ascii=False, separators=(",", ":")).encode())
+    provider.turn({"policy": "keep" + "x" * (65536 - base_size)}, [], [])
+    assert provider.context_stats["before_bytes"] == provider.context_stats["after_bytes"] == 65536
+    assert provider.context_stats["limit_bytes"] == 65536
+    assert len(sent) == 1
+    with pytest.raises(ProviderError, match="exceeds 65536 bytes"):
+        provider.turn({"policy": "keep" + "x" * (65537 - base_size)}, [], [])
+    assert len(sent) == 1
+
+
+def test_even_contents_preserves_unpaired_message_while_trimming():
+    first = {"role": "user", "parts": [{"text": "case"}]}
+    old = exchange("inspect_inventory", "x" * 70000)
+    recent = exchange("read_policy", "rule") + exchange("run_checker", "result")
+    tail = {"role": "user", "parts": [{"text": "keep this message"}]}
+    result, stats = bounded_turn({"contents": [first, *old, *recent, tail]})
+    assert stats["omitted_pairs"] == 1
+    assert result["contents"][1:] == [*recent, tail]
+
+
+def exchange(name, output):
+    return [
+        {"role": "model", "parts": [{"functionCall": {"name": name}}]},
+        {"role": "user", "parts": [{"functionResponse": {"name": name, "response": {"value": output}}}]},
+    ]
+
+
+def test_text_only_model_content_and_human_decisions_survive_trimming():
+    first = {"role": "user", "parts": [{"text": "case"}]}
+    text_exchange = [
+        {"role": "model", "parts": [{"text": "Please explain."}]},
+        {"role": "user", "parts": [{"text": "Human decision."}]},
+    ]
+    clarification = exchange("ask_clarification", "Approved by owner.")
+    approval = exchange("request_approval", "Approved for review.")
+    old = exchange("inspect_inventory", "x" * 70000)
+    recent = exchange("read_policy", "rule") + exchange("run_checker", "result")
+    result, stats = bounded_turn({
+        "contents": [first, *text_exchange, *clarification, *approval, *old, *recent],
+    })
+    assert stats["omitted_pairs"] == 1
+    assert result["contents"][1:] == [*text_exchange, *clarification, *approval, *recent]
+
+
+def test_recent_tool_exchanges_are_required():
+    first = {"role": "user", "parts": [{"text": "case"}]}
+    with pytest.raises(ProviderError, match="exceeds 65536 bytes"):
+        bounded_turn({"contents": [first, *exchange("read_policy", "x" * 70000),
+                                   *exchange("run_checker", "result")]})
+
+
+def test_oldest_optional_exchange_is_trimmed_first():
+    first = {"role": "user", "parts": [{"text": "reviewed policy"}]}
+    oldest = exchange("inspect_inventory", "x" * 40000)
+    newer = exchange("list_candidate_catalog", "y" * 40000)
+    recent = exchange("read_policy", "rule") + exchange("run_checker", "result")
+    result, stats = bounded_turn({"contents": [first, *oldest, *newer, *recent]})
+    assert stats["omitted_pairs"] == 1
+    assert result["contents"][0]["parts"][0] == first["parts"][0]
+    assert result["contents"][1:] == [*newer, *recent]
 
 
 def test_long_context_preserves_decisions_and_recent_exchanges(monkeypatch):

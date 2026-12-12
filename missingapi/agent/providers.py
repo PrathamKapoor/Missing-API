@@ -138,6 +138,19 @@ class SimulatedProvider:
 
 # Measured in compact UTF-8 JSON bytes before transport, not model tokens.
 CONTEXT_BYTES = 65536
+OPTIONAL_EXCHANGES = {"inspect_inventory", "read_policy", "list_candidate_catalog", "run_checker"}
+
+
+def _tool_exchange_name(model, response):
+    if model.get("role") != "model" or response.get("role") != "user":
+        return None
+    calls = [part["functionCall"] for part in model.get("parts", []) if "functionCall" in part]
+    parts = response.get("parts", [])
+    if len(calls) != 1 or len(parts) != 1 or parts[0].keys() != {"functionResponse"}:
+        return None
+    call, reply = calls[0], parts[0]["functionResponse"]
+    if call.get("name") == reply.get("name") and call.get("id") == reply.get("id"):
+        return call.get("name")
 
 
 def bounded_turn(request, limit=CONTEXT_BYTES):
@@ -147,23 +160,26 @@ def bounded_turn(request, limit=CONTEXT_BYTES):
 
     before = size(request)
     contents = request["contents"]
-    pairs = list(zip(contents[1::2], contents[2::2], strict=True))
-    omitted = {}
+    omitted = []
+    removed = set()
     result = request
     after = before
-    for index, (model, _) in enumerate(pairs[:-2]):
-        if after <= limit:
-            break
-        name = model["parts"][-1]["functionCall"]["name"]
-        if name not in {"inspect_inventory", "read_policy", "list_candidate_catalog", "run_checker"}:
-            continue
-        omitted[index] = name
-        first = {"role": "user", "parts": [*contents[0]["parts"], {"text":
-            "Older tool exchanges omitted for size: " + ", ".join(omitted.values()) +
-            ". Use current evidence. Recheck any missing result before proposing changes."}]}
-        result = {**request, "contents": [first, *(part for i, pair in enumerate(pairs)
-                                                 if i not in omitted for part in pair)]}
-        after = size(result)
+    if after > limit:
+        pairs = [(i, name) for i in range(1, len(contents) - 1)
+                 if (name := _tool_exchange_name(contents[i], contents[i + 1])) is not None]
+        for index, name in pairs[:-2]:
+            if name not in OPTIONAL_EXCHANGES:
+                continue
+            omitted.append(name)
+            removed.update((index, index + 1))
+            first = {**contents[0], "parts": [*contents[0]["parts"], {"text":
+                "Older tool exchanges omitted for size: " + ", ".join(omitted) +
+                ". Use current evidence. Recheck any missing result before proposing changes."}]}
+            result = {**request, "contents": [first, *(content for i, content in enumerate(contents[1:], 1)
+                                                     if i not in removed)]}
+            after = size(result)
+            if after <= limit:
+                break
     if after > limit:
         raise ProviderError(f"Required investigation context exceeds {limit} bytes. Narrow the case for review.")
     return result, {"before_bytes": before, "after_bytes": after, "limit_bytes": limit,
@@ -227,13 +243,18 @@ class GeminiProvider:
             if not token:
                 raise ProviderError(f"Gemini model {self.model} is not listed for generateContent.")
 
-    def generate(self, request):
-        step = "provider:generateContent" if "tools" in request else "provider:probe"
-        return self._request("POST", f"/models/{self.model}:generateContent", step=step, json={
+    @staticmethod
+    def _generation_request(request):
+        return {
             **request, "generationConfig": {
                 **request.get("generationConfig", {}), "thinkingConfig": {"thinkingLevel": "low"},
             },
-        })
+        }
+
+    def generate(self, request):
+        step = "provider:generateContent" if "tools" in request else "provider:probe"
+        return self._request("POST", f"/models/{self.model}:generateContent", step=step,
+                             json=self._generation_request(request))
 
     def probe(self):
         self.verify_model()
@@ -258,10 +279,10 @@ class GeminiProvider:
                 {"role": "model", "parts": [*parts, model_part]},
                 {"role": "user", "parts": [{"functionResponse": function_response}]},
             ])
-        request, self.context_stats = bounded_turn({
+        request, self.context_stats = bounded_turn(self._generation_request({
             "systemInstruction": {"parts": [{"text": INSTRUCTION}]},
             "contents": contents, "tools": [{"functionDeclarations": tools}],
-        })
+        }))
         page = self.generate(request)
         self.last_text = ""
         for candidate in page.get("candidates", []):
